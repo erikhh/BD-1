@@ -12,7 +12,8 @@ SCENES = {"flat": "flat_terrain", "play": "flat_terrain_backlash",
           "rough": "rough_terrain_backlash", "steps": "flat_terrain_backlash"}
 
 
-def model_for(scene, mm=6):
+def source_for(scene, mm=6):
+    """Private scene XML and its files, before compiling."""
     # Load a private copy so the upstream robot and scene files stay untouched.
     xml = (XML / ("scene_" + SCENES[scene] + ".xml")).read_text()
     xml = xml.replace('file="assets/hfield.png"', 'file="hfield.png"')
@@ -33,15 +34,23 @@ def model_for(scene, mm=6):
         xml = xml.replace('<body name="floor">', '<body name="floor">' + ''.join(strips))
     assets = {p.name: p.read_bytes() for p in [*XML.glob("*.xml"), *XML.glob("assets/*.stl"),
                                                XML / "assets/hfield.png"]}
+    return xml, assets
+
+
+def compile_model(xml, assets):
     model = mj.MjModel.from_xml_string(xml, assets=assets)
     model.opt.timestep = .002
     return model
 
 
+def model_for(scene, mm=6):
+    return compile_model(*source_for(scene, mm))
+
+
 class Duck:
-    def __init__(self, scene="flat", mm=6):
+    def __init__(self, scene="flat", mm=6, model=None):
         self.scene = scene
-        self.m = m = model_for(scene, mm)
+        self.m = m = model_for(scene, mm) if model is None else model
         self.d = mj.MjData(m)
         options = ort.SessionOptions()
         options.intra_op_num_threads = 1
