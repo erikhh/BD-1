@@ -91,6 +91,8 @@ def request(mid,address,count):
     body=bytes((mid,4,0x02,address,count))
     return b'\xff\xff'+body+bytes((~sum(body)&255,))
 READS={(m,a,n):request(m,a,n) for m in IDS for a,n in ((40,26),(56,2),(58,2),(56,4))}
+# Replies per ID whose error byte had only bit 0, the voltage flag. Diagnostic only.
+voltage_flags=dict.fromkeys(IDS,0)
 def feedback(bus,mid,address,count):
     pkt=READS[mid,address,count]
     if os.write(bus,pkt)!=8:
@@ -106,16 +108,18 @@ def feedback(bus,mid,address,count):
         if not chunk:
             raise OSError("adapter closed")
         reply+=chunk
-    if reply[:4]!=bytes([255,255,mid,count+2]) or sum(reply[2:])&255!=255 or reply[4]:
+    if reply[:4]!=bytes([255,255,mid,count+2]) or sum(reply[2:])&255!=255 or reply[4]&~1:
         raise IOError(f"bad servo {mid} reply {reply.hex()}")
+    voltage_flags[mid]+=reply[4]
     return reply[5:-1]
 
 def survey(bus,label):
     rows=[feedback(bus,m,40,26) for m in IDS]
     print(label,'IDs',IDS,'ticks',[int.from_bytes(r[16:18],'little') for r in rows])
     print('torque',[r[0] for r in rows], 'status',[r[25] for r in rows])
-    print('volts',[r[22]/10 for r in rows],'temperatures',[r[23] for r in rows],flush=True)
-    if any(r[0] or r[25] for r in rows):
+    print('volts',[r[22]/10 for r in rows],'temperatures',[r[23] for r in rows])
+    print('voltage flag replies so far',[voltage_flags[m] for m in IDS],flush=True)
+    if any(r[0] or r[25]&~1 for r in rows):
         raise RuntimeError("Unexpected torque or servo status")
 
 @contextmanager

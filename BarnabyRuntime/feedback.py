@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from time import monotonic, sleep
 
 import numpy as np
-from policy import IDS, NAMES
+from policy import IDS, NAMES, say
 
 
 @dataclass
@@ -149,7 +149,7 @@ def sample(fd, cal, limit=None):
         except (TimeoutError, BadReply) as exc:
             if attempt == 2:
                 raise
-            print(f"Discarding incomplete scan, retry {attempt+1}/2: {exc}", flush=True)
+            say(f"Discarding incomplete scan, retry {attempt+1}/2: {exc}")
             sleep(.020)
             if fd is not None:
                 import termios

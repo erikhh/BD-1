@@ -1,4 +1,5 @@
 """One supervised Barnaby right ankle test. This can move ID 14."""
+import json
 import runpy
 import time
 import tkinter as tk
@@ -21,6 +22,25 @@ def require(ok, message):
         raise RuntimeError(message)
 
 
+def local(key):
+    # Robot-specific values stay in the untracked zero.local beside this file.
+    path = Path(__file__).with_name("zero.local")
+    try:
+        data = json.loads(path.read_text(encoding="ascii"))
+    except (OSError, ValueError) as exc:
+        raise RuntimeError(f"{path.name}: expected a JSON object ({exc})") from None
+    require(isinstance(data, dict) and key in data, f"{path.name}: missing {key}")
+    return data[key]
+
+
+# Relaxed ankle position accepted as the start: [low, high] ticks, below assembly zero.
+START = local("right_ankle_start")
+require(isinstance(START, list) and len(START) == 2 and all(type(x) is int for x in START)
+        and ZERO - 256 <= START[0] <= START[1] < ZERO and START[1] - START[0] <= 8,
+        "zero.local: right_ankle_start must be [low, high] whole ticks, "
+        "at most 8 apart and from 1792 to 2047")
+
+
 def word(d, addr):
     return int.from_bytes(d[addr:addr+2], "little")
 
@@ -35,8 +55,11 @@ class Bus:
         self.port = port
         self.last = None
         self.armed = False
+        # Set with the first goal write, cleared by the release command.
+        self.powered = False
+        self.flagged = False
 
-    def read(self, motor=14):
+    def read(self, motor=14, voltage_ok=False):
         require(motor in IDS, "Unexpected ID")
         self.port.reset_input_buffer()
         request = packet(motor, 2, bytes([3, 68]))
@@ -46,7 +69,13 @@ class Bus:
                 and (sum(reply[2:]) & 255) == 255, f"ID {motor}: bad reply")
         d = bytes(3) + reply[5:-1]
         require(d[5] == motor and word(d, 3) == 777, "ID or model mismatch")
-        require(not reply[4] and not d[65], f"ID {motor}: error {reply[4]}, status {d[65]}")
+        # Bit 0 is the voltage flag. It is diagnostic while torque is on and
+        # when confirming torque off. Every other bit faults.
+        ignore = 1 if voltage_ok or self.powered else 0
+        require(not reply[4] & ~ignore and not d[65] & ~ignore,
+                f"ID {motor}: error {reply[4]}, status {d[65]}")
+        if (reply[4] | d[65]) & 1:
+            self.flagged = True
         return d
 
     def write14(self, fields):
@@ -55,7 +84,7 @@ class Bus:
             require(self.last is None and not self.armed, "Limit sequence")
         elif len(fields) == 8 and fields[0:2] == bytes([41, ACC]):
             start = word(fields, 2)
-            require(self.last is None and 1824 <= start <= 1832
+            require(self.last is None and START[0] <= start <= START[1]
                     and fields[4:] == pack("<HH", 0, SPEED), "Unsafe first goal")
             self.last = start
         elif fields == bytes([40, 1]):
@@ -66,7 +95,7 @@ class Bus:
             self.last = target
         else:
             require(fields == OFF, "Forbidden write")
-            self.armed = False
+            self.armed = self.powered = False
         frame = packet(14, 3, fields)
         require(self.port.write(frame) == len(frame), "Incomplete command")
         # Return level 1 sends write acknowledgements. Verify actual state by READ.
@@ -76,19 +105,24 @@ class Bus:
         for _ in range(3):
             try:
                 self.write14(OFF)
-                if self.read()[40] == 0:
+                if self.read(voltage_ok=True)[40] == 0:
                     return True
             except Exception:
                 pass
         return False
 
 
-def check(d):
+def check(d, powered=False):
     require(d[33] == 0 and d[55] == 1 and not d[64] and word(d, 31) == 0,
             "Mode, lock, pending write or offset changed")
     require(word(d, 9) == 0 and word(d, 11) == 4095 and d[14] == 80, "Limits changed")
-    require(65 <= d[62] < 80 and 5 <= d[63] < 45, f"Supply or temperature: {d[62]/10} V, {d[63]} C")
+    # Once torque is on, a low supply reading is diagnostic and has no lower bound.
+    require((powered or 65 <= d[62]) and d[62] < 80 and 5 <= d[63] < 45,
+            f"Supply or temperature: {d[62]/10} V, {d[63]} C")
     require(word(d, 69) <= 100, "Current feedback above test limit")
+
+
+VOLTAGE_FLAG = "Voltage flag seen during the move or the torque-off check. Diagnostic only."
 
 
 def trial(bus, pump, samples, report):
@@ -98,7 +132,7 @@ def trial(bus, pump, samples, report):
     d = bus.read()
     check(d)
     start = word(d, 56)
-    require(1824 <= start <= 1832 and d[40] == 0 and d[66] == 0
+    require(START[0] <= start <= START[1] and d[40] == 0 and d[66] == 0
             and d[41:50] == bytes(7) + pack("<H", 1000), "Ankle state changed")
     report.append(f"Start {start} ticks, {d[62]/10} V, {d[63]} C")
     pump()
@@ -114,7 +148,7 @@ def trial(bus, pump, samples, report):
         samples.append((round(now-began, 3), goal, pos, d[40], d[62], d[63], word(d, 69)))
         require(now-previous < 0.18 and now-began < 8, "Timing watchdog")
         previous = now
-        check(d)
+        check(d, bus.powered)
         require(word(d, 48) == LIMIT, "Torque limit readback failed")
         require(d[41] == ACC and word(d, 46) == SPEED and word(d, 42) == goal,
                 "Goal or motion profile readback failed")
@@ -131,6 +165,9 @@ def trial(bus, pump, samples, report):
         pump()
         require(time.monotonic() - began < 0.15, "Stale position")
         bus.write14(bytes([41, ACC]) + pack("<HHH", start, 0, SPEED))
+        # A goal write can already energise the servo. From here until the
+        # release command, low voltage and the voltage flag are diagnostic.
+        bus.powered = True
         if observe(start, False)[40] == 0:
             bus.write14(bytes([40, 1]))
         observe(start)
@@ -162,9 +199,13 @@ def trial(bus, pump, samples, report):
             report.append("CUT POWER NOW. Torque off unconfirmed.")
             raise RuntimeError(report[-1])
         report.append("ID 14 torque OFF verified")
+        if bus.flagged:
+            report.append(VOLTAGE_FLAG)
     for m in IDS:
-        require(bus.read(m)[40] == 0, f"Check ID {m}: torque on")
+        require(bus.read(m, voltage_ok=True)[40] == 0, f"Check ID {m}: torque on")
     report.append("Torque OFF verified on all 14")
+    if bus.flagged and VOLTAGE_FLAG not in report:
+        report.append(VOLTAGE_FLAG)
 
 
 def window():
@@ -175,7 +216,8 @@ def window():
     ttk.Label(panel, text="ID 14    Right ankle to assembly zero", font=("Segoe UI", 16, "bold")).pack()
     label = ttk.Label(panel, text="Keep Barnaby on the stand, foot clear, hands away.\n"
                       "Keep the battery switch within reach. Cut power if motion is unexpected.\n"
-                      "Start moves the ankle about 19 degrees, holds 2 seconds, then releases.\n"
+                      f"Start moves the ankle about {(ZERO - sum(START) / 2) * 360 / 4096:.0f} degrees, "
+                      "holds 2 seconds, then releases.\n"
                       "Esc requests a stop. A USB failure can prevent software release.",
                       justify="left", font=("Segoe UI", 11), wraplength=570)
     label.pack(pady=18)
@@ -203,11 +245,11 @@ def window():
         try:
             log.write_text("Test started\n", encoding="utf-8")
             ports = [p.device for p in comports() if (p.vid, p.pid, p.serial_number) == ADAPTER]
-            require(ports == ["COM9"], "Adapter mismatch")
+            require(len(ports) == 1, "Adapter mismatch")
             label.configure(text="Checking all 14, then moving ID 14. Keep clear.\n"
                             "Use the battery switch if motion is unexpected.")
             pump()
-            with serial.Serial("COM9", 1_000_000, timeout=0.045, write_timeout=0.045) as port:
+            with serial.Serial(ports[0], 1_000_000, timeout=0.045, write_timeout=0.045) as port:
                 trial(Bus(port), pump, samples, report)
             report.insert(0, "Test complete")
         except Exception as exc:

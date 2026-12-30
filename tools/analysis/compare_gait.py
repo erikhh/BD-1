@@ -1,7 +1,8 @@
-"""Offline analysis of Barnaby's three completed December 29 walking trials.
+"""Offline analysis of completed Barnaby walking trials.
 
-Run with BarnabyLab Python. Optional first argument is the directory of NPZ logs.
-Outputs are written next to this file. No runtime, hardware or simulator imports.
+Run with BarnabyLab Python. The arguments are the first-steps NPZ logs to compare.
+The plots show the last one. Outputs are written next to this file.
+No runtime, hardware or simulator imports.
 """
 import csv
 import sys
@@ -14,7 +15,6 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
 HERE = Path(__file__).resolve().parent
-RUNS = ("123144-905642", "125033-042190", "125959-555791")
 CYCLE = 27
 LEGS = ("hip_yaw", "hip_roll", "hip_pitch", "knee", "ankle")
 # Reflect right into left coordinates in open_duck_mini_v2.xml.
@@ -25,8 +25,8 @@ def cycles(x):
     return x.reshape(-1, CYCLE, *x.shape[1:])
 
 
-def analyze(folder, run, writer):
-    path = folder / f"20261229-{run}-first-steps.npz"
+def analyze(path, writer):
+    run = path.stem
     with np.load(path, allow_pickle=False) as d:
         names = d["joints"].tolist()
         obs, t = d["obs"], d["t"]
@@ -145,7 +145,8 @@ def plot(target, actual, legs, means):
 
 
 if __name__=="__main__":
-    folder=Path(sys.argv[1]) if len(sys.argv)>1 else HERE.parent.parent/"BarnabyRuntime"/"runs"
+    if len(sys.argv)<2:
+        sys.exit("Usage: compare_gait.py LOG.npz [LOG.npz ...]")
     with (HERE/"Barnaby-joints.csv").open("w",newline="",encoding="utf-8") as file:
         writer=csv.writer(file)
         writer.writerow(["run","complete_cycles","joint","stand_deg","pre_limit_target_deg",
@@ -153,6 +154,6 @@ if __name__=="__main__":
                          "mean_absolute_error_deg","peak_absolute_error_deg","mean_cycle_target_range_deg",
                          "mean_cycle_measured_range_deg","best_shift_ticks","best_shift_approx_ms",
                          "mean_absolute_error_at_best_shift_deg"])
-        for run in RUNS:
-            data=analyze(folder,run,writer)
+        for path in sys.argv[1:]:
+            data=analyze(Path(path),writer)
     plot(*data)

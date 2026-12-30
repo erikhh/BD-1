@@ -7,15 +7,25 @@ from contextlib import contextmanager
 
 import numpy as np
 from feedback import packet, read, sample
-from policy import DT, HOME, IDS, limit
+from policy import DT, HOME, IDS, limit, say
+
+UNKNOWN = "TORQUE UNKNOWN. Support Barnaby and cut motor power."
 
 
 def notice(*args):
-    # A closed SSH stream must not interrupt a recovery or an operator release.
+    say(*args, file=sys.stderr)
+
+
+def drain(fd):
+    # A late reply from a failed scan would misalign every verification read.
+    if fd is None:
+        return
+    import termios
     try:
-        print(*args, file=sys.stderr, flush=True)
-    except (OSError, ValueError):
-        pass
+        termios.tcflush(fd, termios.TCIFLUSH)
+    except termios.error as exc:
+        # Not an OSError. Convert it so release() counts a failed attempt.
+        raise OSError(*exc.args) from exc
 
 
 def sync(reg, values):
@@ -31,9 +41,11 @@ def sync(reg, values):
 
 
 class Output:
-    def __init__(self, fd, cal):
+    def __init__(self, fd, cal, poll=None, tap=False):
         self.fd = fd
         self.cal = cal
+        self.poll = poll
+        self.tap = tap
         self.touched = False
         self.enabled = False
         self.goals = None
@@ -80,22 +92,46 @@ class Output:
         self.walk_target = target.copy() if walking else None
 
     def release(self):
-        if not self.touched or self.release_started:
+        if not self.touched or self.released:
             return
         self.release_started = True
         self.enabled = False
-        # Honour an explicit release even after a partial goal or enable packet.
-        for _ in range(2):
+        while True:
+            # Honour an explicit release even after a partial goal or enable packet.
+            for _ in range(2):
+                try:
+                    self.send(sync(40, [0] * 14))
+                    time.sleep(0.005)
+                    drain(self.fd)
+                    if all(read(self.fd, mid, 40, 1) == b"\x00" for mid in IDS):
+                        self.released = True
+                        notice("Torque OFF verified on all 14 servos")
+                        return
+                except OSError:
+                    continue
+            if self.poll is None:
+                raise RuntimeError(UNKNOWN)
+            self.await_press()
+
+    def await_press(self):
+        """Only a new operator request repeats an unverified release."""
+        notice("TORQUE UNKNOWN. Keep supporting Barnaby. To repeat the release press B again or",
+               "tap LB again," if self.tap else "press and let go of LB,", "or cut motor power.")
+        held = None
+        while True:
+            start = time.monotonic()
             try:
-                self.send(sync(40, [0] * 14))
-                time.sleep(0.005)
-                if all(read(self.fd, mid, 40, 1) == b"\x00" for mid in IDS):
-                    self.released = True
-                    notice("Torque OFF verified on all 14 servos")
+                _, lb, _, b = self.poll()
+            except Exception as exc:
+                notice("No controller:", exc)
+                raise RuntimeError(UNKNOWN) from exc
+            now = bool(lb), bool(b)
+            if held is not None:
+                lb_edge = now[0] and not held[0] if self.tap else held[0] and not now[0]
+                if lb_edge or (now[1] and not held[1]):
                     return
-            except OSError:
-                continue
-        raise RuntimeError("TORQUE UNKNOWN. Support Barnaby and cut motor power.")
+            held = now
+            time.sleep(max(0., DT - (time.monotonic() - start)))
 
     def end_motion(self, poll, tap, expected_limit):
         """No policy, IMU or foot-switch dependency. Never auto-resume."""
@@ -143,7 +179,7 @@ class Output:
 
 @contextmanager
 def output(fd, cal, *, poll=None, tap=False, expected_limit=None):
-    driver = Output(fd, cal)
+    driver = Output(fd, cal, poll, tap)
     try:
         yield driver
     finally:

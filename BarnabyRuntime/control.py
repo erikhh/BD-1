@@ -3,7 +3,7 @@
 import math
 
 import numpy as np
-from policy import HOME, Policy, limit
+from policy import HOME, Policy, limit, say
 
 
 class Stop(Exception):
@@ -90,7 +90,7 @@ class Session:
                 elif self.state == "paused" or (neutral and all(feet)):
                     self.state = "walking"
                 else:
-                    print("Still holding. Centre sticks and place both feet before A.", flush=True)
+                    say("Still holding. Centre sticks and place both feet before A.")
             self.prev_a = a
             if self.state in ("hold", "paused"):
                 return None  # Keep the last latched goals. Continue checking feedback and LB.

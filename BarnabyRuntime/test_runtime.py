@@ -104,6 +104,112 @@ class Tests(unittest.TestCase):
         self.assertEqual([c.args[1] for c in self.sent.call_args_list], [sync(40,[0]*14)]*2)
         self.assertFalse(driver.released)
 
+    def unverified(self, pads, tap=False):
+        """Torque reads back ON until the last pad state, given as (LB, B) per poll."""
+        seen = []
+        def poll():
+            seen.append(self.sent.call_count)
+            if len(seen) == len(pads):
+                self.read.return_value = b"\0"
+            lb, b = pads[len(seen)-1]
+            return np.zeros(7), lb, False, b
+        sleeping = patch("motors.time.sleep")
+        sleeping.start()
+        self.addCleanup(sleeping.stop)
+        return seen, output(None, CAL, poll=poll, tap=tap)
+
+    def test_unverified_release_repeats_only_on_a_new_b_press(self):
+        seen, session = self.unverified([(True,True), (True,True), (True,False), (True,True)])
+        with self.assertRaisesRegex(Stop, "B pressed"), session as driver:
+            s, f = armed(driver)
+            self.read.return_value = b"\x01"
+            self.sent.reset_mock()
+            step(s, f, True, b=True)
+        self.assertEqual(seen, [2]*4)  # A held B never sends torque-off again.
+        self.assertEqual([c.args[1] for c in self.sent.call_args_list], [sync(40,[0]*14)]*3)
+        self.assertTrue(driver.released)
+
+    def test_unverified_hold_to_run_release_repeats_when_lb_is_let_go_again(self):
+        seen, session = self.unverified([(False,False), (True,False), (True,False), (False,False)])
+        with self.assertRaisesRegex(Stop, "LB released"), session as driver:
+            s, f = armed(driver)
+            self.read.return_value = b"\x01"
+            self.sent.reset_mock()
+            step(s, f, False)
+        self.assertEqual(seen, [2]*4)
+        self.assertEqual([c.args[1] for c in self.sent.call_args_list], [sync(40,[0]*14)]*3)
+        self.assertTrue(driver.released)
+
+    def test_unverified_tap_release_repeats_on_a_new_lb_tap(self):
+        seen, session = self.unverified([(True,False), (False,False), (False,False), (True,False)], tap=True)
+        with session as driver:
+            armed(driver)
+            self.read.return_value = b"\x01"
+            self.sent.reset_mock()
+            driver.release()
+        self.assertEqual(seen, [2]*4)
+        self.assertEqual([c.args[1] for c in self.sent.call_args_list], [sync(40,[0]*14)]*3)
+        self.assertTrue(driver.released)
+
+    def test_unverified_release_ends_when_the_controller_is_lost(self):
+        poll = Mock(side_effect=RuntimeError("Xbox disconnected"))
+        with self.assertRaisesRegex(RuntimeError, "TORQUE UNKNOWN"), output(None,CAL,poll=poll) as driver:
+            s, f = armed(driver)
+            self.read.return_value = b"\x01"
+            self.sent.reset_mock()
+            step(s,f,True,b=True)
+        self.assertEqual([c.args[1] for c in self.sent.call_args_list], [sync(40,[0]*14)]*2)
+        self.assertFalse(driver.released)
+        poll.assert_called_once()
+
+    def test_hold_to_run_keeps_torque_after_control_ends_until_operator_release(self):
+        off = sync(40,[0]*14)
+        for ending, pads in [(None, [(True,False)]*3 + [(False,False)]),
+                             (Stop("signal 15"), [(True,False)]*3 + [(True,True)])]:
+            with self.subTest(ending=ending, pads=pads[-1]):
+                self.sent.reset_mock()
+                seen = []
+                def poll():
+                    seen.append(off in [c.args[1] for c in self.sent.call_args_list])
+                    return np.zeros(7), pads[len(seen)-1][0], False, pads[len(seen)-1][1]
+                try:
+                    with patch("motors.time.sleep"), output(None, CAL, poll=poll) as driver:
+                        armed(driver)
+                        if ending:
+                            raise ending
+                except Stop:
+                    self.assertIsNotNone(ending)
+                self.assertEqual(seen, [False]*4)  # Torque stays on while LB is held.
+                self.assertEqual(self.sent.call_args_list[-1].args[1], off)
+                self.assertTrue(driver.released)
+                self.assertEqual(driver.recovery, "no new targets")
+
+    def test_failed_input_flush_counts_as_a_failed_verification(self):
+        import sys
+        import types
+        from motors import drain
+        fake = types.SimpleNamespace(TCIFLUSH=0, error=type("error", (Exception,), {}))
+        fake.tcflush = Mock(side_effect=fake.error(5, "Input/output error"))
+        with patch.dict(sys.modules, {"termios": fake}), self.assertRaises(OSError):
+            drain(3)
+
+    def test_runtime_messages_survive_a_closed_terminal(self):
+        import ast
+        from pathlib import Path
+        folder = Path(__file__).parent
+        for name in ("control", "devices", "feedback", "first_steps", "motors", "supported_stand", "walk"):
+            calls = [n.lineno for n in ast.walk(ast.parse((folder / f"{name}.py").read_text(encoding="utf-8")))
+                     if isinstance(n, ast.Call) and getattr(n.func, "id", None) == "print"]
+            self.assertEqual(calls, [], f"{name}.py must report through policy.say")
+
+    def test_closed_terminal_does_not_stop_a_scan_retry(self):
+        row = bytearray(26)
+        row[22:24] = bytes([75,26])
+        with (patch("builtins.print", side_effect=OSError("closed")),
+              patch("feedback.read", side_effect=[TimeoutError()]+[row]*14) as reads):
+            sample(None,CAL).verify(False)
+        self.assertEqual(reads.call_count,15)
+
     def test_low_does_not_retry_or_replace_first_voltage(self):
         for volts, temp in [(66, 26), (66, 82), (75, 82)]:
             row = bytearray(26)

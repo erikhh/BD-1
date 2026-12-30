@@ -823,6 +823,80 @@ class Supported(unittest.TestCase):
         self.assertNotIn(40,self.writes)
         self.assertEqual(self.torque,1)
 
+    def live(self, pad, seconds=None, closed=lambda:False):
+        """walk.py stand on simulated hardware. Returns the reason saved in its log."""
+        import sys
+        from argparse import Namespace
+        from contextlib import nullcontext
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import Mock
+
+        import walk
+
+        fake = Mock()
+        self.handlers = {}
+        self.working_limit = 1000
+        self.auto = True
+        self.ticks = CAL.encode(HOME)
+        fake.xbox.return_value = nullcontext(pad)
+        pins = Mock()
+        pins.get_values.return_value = [Mock(value=1), Mock(value=1)]
+        fake.foot_inputs.return_value = nullcontext(pins)
+        fake.servo_bus.return_value = nullcontext(None)
+        fake.imu.return_value = nullcontext(None)
+        fake.imu_read.return_value = IMU
+        show = print
+        def terminal(*args, **kwargs):
+            if closed():
+                raise OSError("Terminal closed")
+            show(*args, **kwargs)
+        with (TemporaryDirectory() as folder,
+              patch.dict(sys.modules, {"devices":fake}),
+              patch("walk.ROOT", Path(folder)),
+              patch("walk.clock", lambda:self.now),
+              patch("walk.time.monotonic", lambda:self.now),
+              patch("walk.time.sleep", self.sleep),
+              patch("walk.signal.signal", self.handlers.__setitem__),
+              patch("walk.signal.SIGHUP", 1, create=True),
+              patch("walk.Calibration.load", return_value=CAL),
+              patch("builtins.print", terminal),
+              patch("feedback.read", self.read),
+              patch("motors.read", self.read),
+              patch("motors.os.write", self.send)):
+            walk.live(Namespace(mode="stand", arm=True, seconds=seconds), Mock())
+            (log,) = Path(folder).glob("runs/*.npz")
+            with np.load(log) as data:
+                return str(data["reason"])
+
+    def test_hold_to_run_time_limit_keeps_torque_until_lb_is_let_go(self):
+        def pad():
+            held = .5 < self.now < 3
+            if self.now > 2.1 and held:
+                self.assertEqual(self.torque, 1)
+                self.assertNotIn(40, self.writes)
+            return np.zeros(7), held, False, False
+        self.assertEqual(self.live(pad, seconds=2), "time limit")
+        self.assertGreater(self.now, 3)
+        self.assertEqual(self.writes[-1], 40)
+        self.assertEqual(self.torque, 0)
+
+    def test_hangup_on_a_closed_terminal_keeps_torque_and_saves_the_walk_log(self):
+        self.closed = False
+        def pad():
+            if self.now > 1.5 and not self.closed:
+                self.closed = True
+                self.handlers[1](1, None)
+            held = .5 < self.now < 3
+            if self.closed and held:
+                self.assertEqual(self.torque, 1)
+                self.assertNotIn(40, self.writes)
+            return np.zeros(7), held, False, False
+        self.assertEqual(self.live(pad, closed=lambda:self.closed), "signal 1")
+        self.assertGreater(self.now, 3)
+        self.assertEqual(self.writes[-1], 40)
+        self.assertEqual(self.torque, 0)
+
     def lifecycle(self,trial=None,cancel=13,controller=None):
         import sys
         from contextlib import nullcontext

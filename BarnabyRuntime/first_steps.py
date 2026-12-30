@@ -9,7 +9,7 @@ if __name__ == "__main__":
     os.environ["OPENBLAS_NUM_THREADS"] = "1"
 
 import numpy as np
-from policy import DT, HOME, NAMES, ROOT, Policy, limit, load_net
+from policy import DT, HOME, NAMES, ROOT, Policy, limit, load_net, say
 
 
 class HeadingPolicy(Policy):
@@ -83,27 +83,27 @@ class FirstSteps:
                 reason = "centre both sticks"
             if reason:
                 if reason != self.last_reason or pressed:
-                    print("A ignored" if pressed else "Waiting", reason, f"{t:.2f}s", feet, flush=True)
+                    say("A ignored" if pressed else "Waiting", reason, f"{t:.2f}s", feet)
                 self.ready = False
                 self.last_reason = reason
                 return None
             if not self.ready and not a:
                 self.ready = True
                 self.last_reason = None
-                print(f"Ready for A at {t:.2f}s", flush=True)
+                say(f"Ready for A at {t:.2f}s")
                 if self.cue:
                     self.cue("ready")
             if not pressed or not self.ready:
                 if pressed:
-                    print(f"A before ready cue at {t:.2f}s. Release and retry.", flush=True)
+                    say(f"A before ready cue at {t:.2f}s. Release and retry.")
                 return None
             if self.drive:
                 self.policy = HeadingPolicy(self.policy.net, self.heading_gain, drive=True)
                 self.stopping = None
                 pressed = False
-                print("Driving. Tap A to return to standing.", flush=True)
+                say("Driving. Tap A to return to standing.")
             else:
-                print(f"Starting steps at {t:.2f}s", flush=True)
+                say(f"Starting steps at {t:.2f}s")
             self.phase = "policy"
         if self.phase == "done":
             return None
@@ -113,7 +113,7 @@ class FirstSteps:
             if self.drive:
                 if pressed and self.stopping is None:
                     self.stopping = i + 27
-                    print("Returning to standing", flush=True)
+                    say("Returning to standing")
                 request = command if i >= 27 and self.stopping is None else np.zeros(7)
             else:
                 speed = .12 if 27 <= i < self.forward_end else 0.
@@ -139,7 +139,7 @@ class FirstSteps:
         elif t - self.returned >= .30:
             self.phase = "waiting" if self.drive else "done"
             self.ready = False
-            print("Standing. Support the torso and tap B or LB to release.", flush=True)
+            say("Standing. Support the torso and tap B or LB to release.")
             if self.cue:
                 self.cue(1)
         return self.target
@@ -150,19 +150,19 @@ class FirstSteps:
 
     def save(self):
         if not self.rows and not self.fault:
-            print("No policy samples")
+            say("No policy samples")
             return
         folder = ROOT / "runs"
         folder.mkdir(exist_ok=True)
         suffix = "-drive.npz" if self.drive else "-first-steps.npz"
         path = folder / (datetime.now().strftime("%Y%m%d-%H%M%S-%f") + suffix)
         if "last_volts" in self.fault:
-            print("Last scan V", self.fault["last_volts"], "C", self.fault["last_temp"])
+            say("Last scan V", self.fault["last_volts"], "C", self.fault["last_temp"])
         if not self.rows:
             with path.open("xb") as file:
                 np.savez(file, joints=NAMES, phase=self.phase, torque_limit=self.torque_limit,
                          tnkr=self.tnkr, heading_gain=self.heading_gain, **self.fault)
-            print("No policy samples. Log", path)
+            say("No policy samples. Log", path)
             return
         t, obs, action, target, q, volts, up, flags = map(np.asarray, zip(*self.rows))
         with path.open("xb") as file:
@@ -171,19 +171,19 @@ class FirstSteps:
                      torque_limit=self.torque_limit, tnkr=self.tnkr, heading_gain=self.heading_gain,
                      **({"sticks": np.asarray(self.commands)} if self.drive else {}), **self.fault)
         if self.heading_gain and not self.drive:
-            print(f"Forward gyro estimate {math.degrees(self.policy.heading):+.1f} deg, "
+            say(f"Forward gyro estimate {math.degrees(self.policy.heading):+.1f} deg, "
                   f"turn request {obs[:,8].min():+.3f} to {obs[:,8].max():+.3f} rad/s")
         i, j = np.unravel_index(volts.argmin(), volts.shape)
-        print("Minimum reported during policy", volts[i,j], "V on", NAMES[j],
+        say("Minimum reported during policy", volts[i,j], "V on", NAMES[j],
               f"at {t[i]:.2f}s")
         # Compare actual angles to the previous target, not this tick's new command.
         error = np.abs(q - obs[:,83:97])
-        print("Policy frames", len(t), "phase", self.phase,
+        say("Policy frames", len(t), "phase", self.phase,
               "peak tilt", round(math.degrees(math.acos(np.clip(up.min(),-1,1))),1),
               "max tracking error deg", round(math.degrees(float(error.max())),1),
               "foot states", np.unique(obs[:,97:99],axis=0).tolist(),
               "max interval ms", round(1000*np.diff(t).max(initial=0.),2))
-        print("Log", path)
+        say("Log", path)
 
 
 if __name__ == "__main__":
@@ -198,12 +198,12 @@ if __name__ == "__main__":
                        limit_500="--limit-500" in sys.argv, tnkr="--tnkr" in sys.argv,
                        heading="--heading" in sys.argv, drive=drive)
     if trial.heading_gain:
-        print("Gyro heading correction, gain", trial.heading_gain, "1/s, max 0.5 rad/s", flush=True)
-    print("RAM limit", trial.torque_limit, "/ 1000", "TNKR gains" if trial.tnkr else "existing gains", flush=True)
+        say("Gyro heading correction, gain", trial.heading_gain, "1/s, max 0.5 rad/s")
+    say("RAM limit", trial.torque_limit, "/ 1000", "TNKR gains" if trial.tnkr else "existing gains")
     if drive:
-        print("Xbox drive. A toggles drive/stand. B or LB releases.", flush=True)
+        say("Xbox drive. A toggles drive/stand. B or LB releases.")
     else:
-        print("Forward request", trial.forward_end - 27, "ticks at 50 Hz", flush=True)
+        say("Forward request", trial.forward_end - 27, "ticks at 50 Hz")
     try:
         run(weight_test=True, tap=True, from_stand=True, trial=trial)
     finally:

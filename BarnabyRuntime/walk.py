@@ -15,7 +15,7 @@ os.environ["OPENBLAS_NUM_THREADS"] = "1"
 import numpy as np
 from control import Session, Stop
 from feedback import Calibration, sample
-from policy import DT, HOME, IDS, NAMES, ROOT, Policy, infer, load_net
+from policy import DT, HOME, IDS, NAMES, ROOT, Policy, infer, load_net, say
 
 clock = time.monotonic
 
@@ -29,36 +29,44 @@ def offline(net, replay):
             ]
         if not errors or not np.isfinite(errors).all() or max(errors) > 1e-4:
             raise RuntimeError("Empty or inconsistent policy replay")
-        print(f"Replayed {len(errors)} observations. Max action difference {max(errors):.3g}")
+        say(f"Replayed {len(errors)} observations. Max action difference {max(errors):.3g}")
         return
     policy = Policy(net)
     for _ in range(50):
         policy.step([0] * 3, [0, 0, 9.81], [0] * 7, HOME, np.zeros(14), [1, 1])
-    print("Offline OK. 50 synthetic observations, 101 inputs, 14 actions.")
+    say("Offline OK. 50 synthetic observations, 101 inputs, 14 actions.")
 
 
 def report(records, path, mode, reason, pending):
     fault = {}
     if pending is not None:
         fault = {"last_" + k: v for k, v in vars(pending).items()}
-        print("Last frame V by servo", dict(zip(IDS, pending.volts.tolist())))
+        say("Last frame V by servo", dict(zip(IDS, pending.volts.tolist())))
     if not records:
         if fault:
             with path.open("xb") as file:
                 np.savez(file, mode=mode, reason=reason, joints=NAMES, **fault)
-            print("Log", path)
+            say("Log", path)
         return
     data = {k: np.asarray([row[k] for row in records]) for k in records[0]}
+    # Save first. A failure while summarising must not lose the log.
+    valid = data["policy_ran"]
+    data["policy_frames"] = np.flatnonzero(valid)
+    for k in ("obs", "action"):
+        data[k] = data[k][valid]
+    with path.open("xb") as file:
+        np.savez(file, mode=mode, reason=reason, joints=NAMES, **data, **fault)
+    say("Log", path)
     elapsed = data["elapsed_ms"]
-    print(
+    say(
         f"{mode}: {len(records)} cycles, {len(records) * 14} servo replies, "
         f"{sum(elapsed > 20)} deadlines missed"
     )
-    print(
+    say(
         "Scheduled to done ms (median, p95, p99, max)",
         np.round(np.percentile(elapsed, [50, 95, 99, 100]), 2),
     )
-    print(
+    say(
         "Rail V",
         data["volts"].min(),
         "to",
@@ -71,23 +79,16 @@ def report(records, path, mode, reason, pending):
     low = np.argwhere(data["volts"] < 6.8)
     if len(low):
         i, j = low[0]
-        print(
+        say(
             f"WARNING: {len(low)} low values. First at {data['t'][i]:.3f}s on ID {IDS[j]}",
             data["volts"][i],
         )
-    print(
+    say(
         "Mean accel",
         data["accel"].mean(axis=0).round(3),
         "min up-Z",
         round(float(min(data["up_z"])), 3),
     )
-    valid = data["policy_ran"]
-    data["policy_frames"] = np.flatnonzero(valid)
-    for k in ("obs", "action"):
-        data[k] = data[k][valid]
-    with path.open("xb") as file:
-        np.savez(file, mode=mode, reason=reason, joints=NAMES, **data, **fault)
-    print("Log", path)
 
 
 def live(args, net):
@@ -108,7 +109,7 @@ def live(args, net):
         with devices.xbox() as poll, devices.foot_inputs() as switches, devices.servo_bus() as bus:
             pending = baseline = sample(bus, cal)
             baseline.verify(False)
-            print("14 motors OFF, calibrated radians", baseline.q.round(3), flush=True)
+            say("14 motors OFF, calibrated radians", baseline.q.round(3))
             pending = None
             output = nullcontext()
             if args.arm:
@@ -124,8 +125,8 @@ def live(args, net):
             ):
                 worker.submit(devices.imu_read, imu).result(timeout=1)
                 session = Session(args.mode, net, driver)
-                print("Starting", args.mode, f"for {args.seconds} s" if args.seconds
-                      else "until operator stop", flush=True)
+                say("Starting", args.mode, f"for {args.seconds} s" if args.seconds
+                      else "until operator stop")
 
                 def fresh():
                     if stopping:
@@ -182,19 +183,19 @@ def live(args, net):
                     )
                     pending = None
                     if previous != session.state:
-                        print("State", session.state, flush=True)
+                        say("State", session.state)
                     due = max(due + DT, done)
             if driver is None or not driver.touched or driver.released:
                 sample(bus, cal).verify(False)
-                print("Final torque OFF on all 14")
+                say("Final torque OFF on all 14")
     except Stop as stop:
         reason = str(stop)
     except Exception as err:
         reason = str(err)
-        print("Fault:", reason, file=sys.stderr, flush=True)
+        say("Fault:", reason, file=sys.stderr)
         raise
     finally:
-        print("Stopped:", reason, flush=True)
+        say("Stopped:", reason)
         report(records, path, args.mode, reason, pending)
 
 

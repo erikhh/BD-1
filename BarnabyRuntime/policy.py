@@ -28,6 +28,15 @@ LOW = np.radians([-30, -25, -70, -90, -90, -20, -45, -160, -30, -30, -25, -30, -
 HIGH = np.radians([30, 25, 30, 90, 90, 65, 45, 160, 30, 30, 25, 70, 90, 90])
 
 
+def say(*args, file=None):
+    # A closed SSH stream must not interrupt control, a recovery, an operator
+    # release or the saving of a log.
+    try:
+        print(*args, file=file, flush=True)
+    except (OSError, ValueError):
+        pass
+
+
 def load_net(path=None):
     import onnxruntime as ort
 

@@ -17,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 from feedback import read as servo_read
-from policy import IDS
+from policy import IDS, say
 
 
 def check_host():
@@ -89,7 +89,7 @@ def imu_read(fd):
         except OSError as exc:
             if attempt == 2:
                 raise
-            print(f"Discarding IMU sample, retry {attempt+1}/2: {exc}", flush=True)
+            say(f"Discarding IMU sample, retry {attempt+1}/2: {exc}")
             time.sleep(.020)
 
 
@@ -137,7 +137,7 @@ def imu():
             time.sleep(0.1)
             if any(mode_read(fd) for _ in range(5)):
                 raise RuntimeError("Check IMU mode")
-            print("BNO055 CONFIG restored")
+            say("BNO055 CONFIG restored")
     finally:
         os.close(fd)
 
@@ -175,7 +175,7 @@ def servo_bus():
         for mid in IDS:
             if servo_read(bus, mid, 33, 1) != b"\x00":
                 raise RuntimeError(f"Servo {mid} outside position mode")
-        print("Waveshare", dev, flush=True)
+        say("Waveshare", dev)
         yield bus
     finally:
         try:
@@ -213,7 +213,7 @@ def xbox():
             mapping.get(k) for k in ("leftshoulder", "a", "b", "leftx", "lefty", "rightx")
         ):
             raise RuntimeError(f"Unexpected controller {pad.name} {mapping}")
-        print(pad.name, "LB/A/B", *(mapping[k] for k in ("leftshoulder", "a", "b")))
+        say(pad.name, "LB/A/B", *(mapping[k] for k in ("leftshoulder", "a", "b")))
 
         def poll():
             events = pg.event.get()

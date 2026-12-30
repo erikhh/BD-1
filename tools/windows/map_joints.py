@@ -48,14 +48,18 @@ HINT = {
     "head_pitch": "Support the neck and nod the head slightly.",
     "neck_pitch": "Pivot the neck at its base. Let the head follow the neck.",
 }
+FLAGGED = set()  # IDs that reported the voltage flag.
 
 
 def positions(bus):
     result = {}
     for motor in JOINTS:
         torque, pos, err, status = sample(bus, motor)
-        if torque or err or status or pos > 4095:
+        # Bit 0 of the error byte and of the status register is the voltage flag. Diagnostic only.
+        if torque or err & ~1 or status & ~1 or pos > 4095:
             raise RuntimeError(f"ID {motor}: torque {torque}, error {err}, status {status}, ticks {pos}")
+        if (err | status) & 1:
+            FLAGGED.add(motor)
         result[motor] = pos
     return result
 
@@ -216,7 +220,8 @@ class Guide:
             return
         first = self.order[0]
         active = [f"ID {m}  {self.traces[m].score}" for m in self.order[:4] if self.traces[m].score]
-        self.live.configure(text="Repeated travel in ticks     " + ("     /     ".join(active) or "Waiting for two cycles"))
+        note = f"\nVoltage flag seen at ID {', '.join(map(str, sorted(FLAGGED)))}. Diagnostic only." if FLAGGED else ""
+        self.live.configure(text="Repeated travel in ticks     " + ("     /     ".join(active) or "Waiting for two cycles") + note)
         messages = {
             "insufficient": "Torque off on all 14. Gently rock back and forth 3 times. Some drift is fine.",
             "ambiguous": "Several IDs follow the motion. Save for review or try again.",

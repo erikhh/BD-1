@@ -9,6 +9,7 @@ __pycache__/
 !.env.example
 duck_config.json
 adapter.local
+zero.local
 *.pem
 .claude/worktrees/
 .context/

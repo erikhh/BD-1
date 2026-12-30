@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 from feedback import Calibration, packet, read, sample
 from motors import output
-from policy import DT, HIGH, HOME, IDS, LOW, NAMES
+from policy import DT, HIGH, HOME, IDS, LOW, NAMES, say
 
 PERIOD = .03
 LIMIT = 150
@@ -51,7 +51,7 @@ def speaker():
         finally:
             for job in jobs:
                 if job.exception():
-                    print("Speaker error:", job.exception(), flush=True)
+                    say("Speaker error:", job.exception())
 
 
 def check_start(q):
@@ -139,7 +139,7 @@ def temporary_kp(fd, cal, values, *, powered=False, goals=None):
         raise OSError("Incomplete Kp packet")
     time.sleep(.01)
     check_gains(fd, values)
-    print("Verified Kp in policy order", values, flush=True)
+    say("Verified Kp in policy order", values)
 
 
 def attempt(driver, sense, stop, *, transfer=None, tap_cue=None, from_stand=False, trial=None,
@@ -210,7 +210,7 @@ def attempt(driver, sense, stop, *, transfer=None, tap_cue=None, from_stand=Fals
         cmd, lb, a, b = pad
         if tap and stage == "waiting" and tuple(feet) != last_contacts:
             last_contacts = tuple(feet)
-            print("Waiting, L/R contacts", last_contacts, flush=True)
+            say("Waiting, L/R contacts", last_contacts)
         if on_floor:
             transfer.append((t-held, *feet, up, *np.degrees((f.q-HOME)[[3,12]]), min(f.volts)))
         if b or (stage != "waiting" and not tap and not lb):
@@ -260,7 +260,7 @@ def attempt(driver, sense, stop, *, transfer=None, tap_cue=None, from_stand=Fals
             reason = f"Controller input during {stage}, A={a}, sticks={cmd[:3]}"
         if reason:
             if tap and stage == "waiting" and (lb or tapped):
-                print(f"Tap ignored: {reason}. Release LB and retry when clear.", flush=True)
+                say(f"Tap ignored: {reason}. Release LB and retry when clear.")
                 signalled = False
                 discard_press = bool(lb)
                 pressed_at = None
@@ -295,7 +295,7 @@ def attempt(driver, sense, stop, *, transfer=None, tap_cue=None, from_stand=Fals
                 continue
             stage = "hold"
             held = t
-            print("Standing target held. Lower onto both feet.", flush=True)
+            say("Standing target held. Lower onto both feet.")
             tap_cue(1)
             continue
         if stage in ("waiting", "limit", "preload"):
@@ -304,7 +304,7 @@ def attempt(driver, sense, stop, *, transfer=None, tap_cue=None, from_stand=Fals
             if stage == "waiting":
                 ready = ready + 1 if steady else 0
                 if ready == 12:
-                    print("Steady. Ready for LB.", flush=True)
+                    say("Steady. Ready for LB.")
                     if tap and not signalled and pressed_at is None:
                         tap_cue(2)
                         signalled = True
@@ -388,9 +388,9 @@ def attempt(driver, sense, stop, *, transfer=None, tap_cue=None, from_stand=Fals
                     held = t
                     if tap:
                         tap_cue(1)
-                        print("Crouch ready. Lower onto both feet.", flush=True)
+                        say("Crouch ready. Lower onto both feet.")
                     elif transfer is not None:
-                        print("Crouch reached. Lower onto both feet while holding LB.", flush=True)
+                        say("Crouch reached. Lower onto both feet while holding LB.")
                 elif t - held >= 2.:
                     return f"Crouch held 2 s, max final error {math.degrees(max(error)):.1f} deg, min {low:.1f} V"
             elif stage == "hold":
@@ -450,9 +450,9 @@ def run(*, weight_test=False, tap=False, from_stand=False, trial=None):
                 with output(fd, cal, poll=poll, tap=tap,
                             expected_limit=trial.torque_limit if trial else LIMIT) as driver:
                     if trial is not None:
-                        print("Manual release only. Support before B or LB.", flush=True)
-                    print("Stand start, waiting for LB" if from_stand else
-                          "Waiting for both feet clear and a new LB press", flush=True)
+                        say("Manual release only. Support before B or LB.")
+                    say("Stand start, waiting for LB" if from_stand else
+                          "Waiting for both feet clear and a new LB press")
                     try:
                         result = attempt(driver, sense, stop, transfer=rows, tap_cue=cue,
                                          from_stand=from_stand, trial=trial,
@@ -472,7 +472,7 @@ def run(*, weight_test=False, tap=False, from_stand=False, trial=None):
                     # before changing the gain back, including on early exits.
                     temporary_kp(fd, cal, ORIGINAL_KP)
                     scan(fd, cal, 1000).verify(False)
-                    print("Original Kp 32 restored. Torque off, limits 1000, locks on.", flush=True)
+                    say("Original Kp 32 restored. Torque off, limits 1000, locks on.")
                 if inactive and getattr(driver, "limit_requested", False):
                     # Restore original limits only after independently verifying release.
                     if not all(read(fd, mid, 40, 1) == b"\x00" for mid in IDS):
@@ -480,10 +480,10 @@ def run(*, weight_test=False, tap=False, from_stand=False, trial=None):
                     set_limit(fd, 1000)
                     time.sleep(.01)
                     scan(fd, cal, 1000).verify(False)
-                    print("Original RAM limits restored, all torque OFF", flush=True)
+                    say("Original RAM limits restored, all torque OFF")
                 if weight_test:
-                    print(summarize(rows), flush=True)
-            print(result, flush=True)
+                    say(summarize(rows))
+            say(result)
 
 
 if __name__ == "__main__":

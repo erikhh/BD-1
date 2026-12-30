@@ -1,4 +1,5 @@
 """Barnaby supervised assembly-zero tests. Each Start can move one servo."""
+import json
 import runpy
 import sys
 import time
@@ -42,6 +43,24 @@ def require(ok, message):
         raise RuntimeError(message)
 
 
+def local(key):
+    # Robot-specific values stay in the untracked zero.local beside this file.
+    path = Path(__file__).with_name("zero.local")
+    try:
+        data = json.loads(path.read_text(encoding="ascii"))
+    except (OSError, ValueError) as exc:
+        raise RuntimeError(f"{path.name}: expected a JSON object ({exc})") from None
+    require(isinstance(data, dict) and key in data, f"{path.name}: missing {key}")
+    return data[key]
+
+
+if ALL_ZERO:
+    # A goal that ID 24 may still hold, accepted beside the fresh and centred profiles.
+    LEFT_ANKLE_GOAL = local("left_ankle_goal")
+    require(type(LEFT_ANKLE_GOAL) is int and 0 <= LEFT_ANKLE_GOAL <= 4095,
+            "zero.local: left_ankle_goal must be a whole number of ticks from 0 to 4095")
+
+
 def word(d, addr):
     return int.from_bytes(d[addr:addr+2], "little")
 
@@ -59,8 +78,11 @@ class Bus:
         self.port = port
         self.last = None
         self.armed = False
+        # Set with the first goal write, cleared by the release command.
+        self.powered = False
+        self.flagged = False
 
-    def read(self, motor=None):
+    def read(self, motor=None, voltage_ok=False):
         if motor is None:
             motor = self.motor
         require(motor in IDS, "Unexpected ID")
@@ -72,7 +94,13 @@ class Bus:
                 and (sum(reply[2:]) & 255) == 255, f"ID {motor}: bad reply")
         d = bytes(3) + reply[5:-1]
         require(d[5] == motor and word(d, 3) == 777, "ID or model mismatch")
-        require(not reply[4] and not d[65], f"ID {motor}: error {reply[4]}, status {d[65]}")
+        # Bit 0 is the voltage flag. It is diagnostic while torque is on and
+        # when confirming torque off. Every other bit faults.
+        ignore = 1 if voltage_ok or self.powered else 0
+        require(not reply[4] & ~ignore and not d[65] & ~ignore,
+                f"ID {motor}: error {reply[4]}, status {d[65]}")
+        if (reply[4] | d[65]) & 1:
+            self.flagged = True
         return d
 
     def command(self, fields):
@@ -93,7 +121,7 @@ class Bus:
             self.last = target
         else:
             require(fields == OFF, "Forbidden write")
-            self.armed = False
+            self.armed = self.powered = False
         require(self.motor in ORDER, "Unexpected target ID")
         frame = packet(self.motor, 3, fields)
         require(self.port.write(frame) == len(frame), "Incomplete command")
@@ -104,25 +132,28 @@ class Bus:
         for _ in range(3):
             try:
                 self.command(OFF)
-                if self.read()[40] == 0:
+                if self.read(voltage_ok=True)[40] == 0:
                     return True
             except Exception:
                 pass
         return False
 
 
-def check(d, confirm=False):
+def check(d, confirm=False, powered=False):
     require(d[33] == 0 and d[55] == 1 and not d[64] and word(d, 31) == 0,
             "Mode, lock, pending write or offset changed")
     require(word(d, 9) == 0 and word(d, 11) == 4095 and d[14] == 80, "Limits changed")
     # Re-read a marginal sample once before taking another step. No retry on
     # severe readings, servo faults, stalls, bad packets or high current.
-    require((60 if confirm else 65) <= d[62] < 80 and 5 <= d[63] < (55 if confirm else 45), f"Supply or temperature: {d[62]/10} V, {d[63]} C")
+    # Once torque is on, a low supply reading is diagnostic and has no lower bound.
+    require((powered or (60 if confirm else 65) <= d[62]) and d[62] < 80
+            and 5 <= d[63] < (55 if confirm else 45), f"Supply or temperature: {d[62]/10} V, {d[63]} C")
     require(word(d, 69) <= 100, "Current feedback above test limit")
 
 
 FRESH = bytes(7) + pack("<H", 1000)
 CENTRED = pack("<BHHHH", ACC, ZERO, 0, SPEED, LIMIT)
+VOLTAGE_FLAG = "Voltage flag seen during the move or the torque-off check. Diagnostic only."
 
 
 def starting_profile(d):
@@ -130,7 +161,7 @@ def starting_profile(d):
     # retains the reduced limit and its centred goal until the next power cycle.
     if ALL_ZERO:
         return (d[41:50] in (FRESH, CENTRED) or
-                (d[5] == 24 and d[41:50] == pack("<BHHHH", ACC, 2059, 0, SPEED, LIMIT)))
+                (d[5] == 24 and d[41:50] == pack("<BHHHH", ACC, LEFT_ANKLE_GOAL, 0, SPEED, LIMIT)))
     return d[41:50] == (CENTRED if RECENTRE else FRESH)
 
 
@@ -171,13 +202,14 @@ def trial(bus, pump, samples, report, preview):
         samples.append((round(now-began, 3), goal, pos, d[40], d[62], d[63], word(d, 69)))
         require(now-previous < 0.18 and now-began < 8, "Timing watchdog")
         previous = now
-        check(d, confirm=ALL_ZERO and not recheck)
+        check(d, confirm=ALL_ZERO and not recheck, powered=bus.powered)
         require(word(d, 48) == LIMIT, "Torque limit readback failed")
         require(d[41] == ACC and word(d, 46) == SPEED and word(d, 42) == goal,
                 "Goal or motion profile readback failed")
         require((pos-start)*direction >= -8 and -8 <= (goal-pos)*direction <= 24, "Tracking error")
         require(d[40] == 1 or (not active and d[40] == 0), "Torque state changed")
-        if ALL_ZERO and (d[62] < 65 or d[63] >= 45):
+        # Low voltage triggers a re-read only before torque is on.
+        if ALL_ZERO and (not bus.powered and d[62] < 65 or d[63] >= 45):
             time.sleep(0.01)
             return observe(goal, active, recheck=True)
         return d
@@ -195,6 +227,9 @@ def trial(bus, pump, samples, report, preview):
         direction = 1 if start <= ZERO else -1
         bus.preload = start
         bus.command(bytes([41, ACC]) + pack("<HHH", start, 0, SPEED))
+        # A goal write can already energise the servo. From here until the
+        # release command, low voltage and the voltage flag are diagnostic.
+        bus.powered = True
         if observe(start, False)[40] == 0:
             bus.command(bytes([40, 1]))
         observe(start)
@@ -226,15 +261,19 @@ def trial(bus, pump, samples, report, preview):
             report.append("CUT POWER NOW. Torque off unconfirmed.")
             raise RuntimeError(report[-1])
         report.append(f"ID {bus.motor} torque OFF verified")
+        if bus.flagged:
+            report.append(VOLTAGE_FLAG)
     for m in IDS:
-        require(bus.read(m)[40] == 0, f"Check ID {m}: torque on")
+        require(bus.read(m, voltage_ok=True)[40] == 0, f"Check ID {m}: torque on")
     report.append("Torque OFF verified on all 14")
+    if bus.flagged and VOLTAGE_FLAG not in report:
+        report.append(VOLTAGE_FLAG)
 
 
 def connect():
     ports = [p.device for p in comports() if (p.vid, p.pid, p.serial_number) == ADAPTER]
-    require(ports == ["COM9"], "Adapter mismatch")
-    return serial.Serial("COM9", 1_000_000, timeout=0.045, write_timeout=0.045)
+    require(len(ports) == 1, "Adapter mismatch")
+    return serial.Serial(ports[0], 1_000_000, timeout=0.045, write_timeout=0.045)
 
 
 def relaxed(port, completed=()):
@@ -268,16 +307,7 @@ def window():
     folder = Path(__file__).resolve().parents[2] / time.strftime("joint_zero_%Y%m%d_%H%M%S")
     folder.mkdir()
     index = preview = 0
-    if sys.argv[1:] == ["--resume-left-knee"]:
-        # Resume only after the two completed tests. No writes to previously tested IDs.
-        previous = folder.parent / "joint_zero_20261218_150710"
-        for number, m in enumerate(ORDER[:2], 1):
-            lines = (previous / f"{number:02d}_id{m}.txt").read_text(encoding="utf-8").splitlines()
-            require(lines[1] == "Test complete" and "Torque OFF verified on all 14" in lines,
-                    "Unverified previous test")
-        index = 2
-    else:
-        require(RECENTRE or len(sys.argv) == 1, "Unknown option")
+    require(RECENTRE or len(sys.argv) == 1, "Unknown option")
     running = stopped = False
 
     def stop(event=None):

@@ -43,7 +43,7 @@ Use `tools/windows` for the maintained copies of the early diagnostic scripts. T
 
 ## Working with real hardware
 
-Simulation and replay need no hardware configuration. For live servo access, place the exact case-sensitive Waveshare USB serial in a one-line ASCII file named `adapter.local` alongside the code being used (`BarnabyRuntime`, `tools/pi` or `tools/windows`). Keep the Pi's own calibration in `~/duck_config.json`. Deployment is manual. Check the adapter file before updating the runtime on the Pi.
+Simulation and replay need no hardware configuration. For live servo access, place the exact case-sensitive Waveshare USB serial in a one-line ASCII file named `adapter.local` alongside the code being used (`BarnabyRuntime`, `tools/pi` or `tools/windows`). Keep the Pi's own calibration in `~/duck_config.json`. The Windows zeroing tools read the encoder positions measured on this robot from `tools/windows/zero.local`, a JSON object. `ankle_zero.py` needs `right_ankle_start`, a `[low, high]` pair of ticks. `joint_zero.py --all-zero` needs `left_ankle_goal` in ticks. Deployment is manual. Check the adapter file before updating the runtime on the Pi.
 
 Read the [operating notes](BarnabyRuntime/README.md) first. Powered modes and the Windows zeroing tools can move an assembled robot. Some Pi benchmarks change IMU mode. Never assume a script is read-only based on its name.
 
