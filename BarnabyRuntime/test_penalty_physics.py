@@ -10,7 +10,18 @@ from types import SimpleNamespace
 
 import mujoco as mj
 import numpy as np
-from penalties import SPEEDS, START_GAP, STRAIGHT, TOE, Attempt, Game, Runner, new_run, rerun
+from penalties import (
+    SPEEDS,
+    START_GAP,
+    STRAIGHT,
+    TOE,
+    Attempt,
+    Game,
+    Runner,
+    make_attempt,
+    new_run,
+    rerun,
+)
 from policy import ROOT, load_net
 
 sys.path.insert(0, str(ROOT.parent / "simulation"))
@@ -136,6 +147,40 @@ class AttemptTests(unittest.TestCase):
         sim.d.qvel[sim.ball_dof + 4] = 0.8 / sim.radius
         self.assertEqual(self.game.finish().outcome, "no touch")
 
+    def test_he_scores_then_stops_and_stays_up(self):
+        result = self.game.play(make_attempt(12, STRAIGHT, "A", 0, 0.062, Setup(), 0.2))
+        self.assertEqual(result.outcome, "goal")
+        self.assertGreater(result.offset, 0)
+        self.assertLess(result.touched, result.crossed)
+        self.assertGreater(result.end - result.crossed, 2)
+        self.assertEqual(self.game.trial.phase, "waiting")
+
+    def test_tipping_over_is_a_fall(self):
+        sim = self.game.sim
+        self.game.start(Attempt(x=-1, y=0, heading=0, speed=0.12, limit=10))
+        tilt = np.radians(70) / 2
+        sim.d.qpos[3:7] = np.cos(tilt), np.sin(tilt), 0, 0
+        self.assertEqual(self.game.finish().outcome, "fall")
+
+    def test_ball_against_a_post_hits_the_frame(self):
+        sim = self.game.sim
+        self.game.start(Attempt(x=-1, y=0, heading=0, speed=0.12, limit=1))
+        sim.d.qpos[sim.ball_pos + 1] = 0.3
+        sim.d.qvel[sim.ball_dof] = 0.8
+        sim.d.qvel[sim.ball_dof + 4] = 0.8 / sim.radius
+        self.game.finish()
+        self.assertTrue(self.game.referee.hit_frame)
+        self.assertIsNone(self.game.referee.crossed)
+
+    def test_ball_under_him(self):
+        sim = self.game.sim
+        for ahead, left, under in ((0, 0, True), (0.12, 0, False), (-0.12, 0, False), (0, 0.2, False)):
+            with self.subTest(ahead=ahead, left=left):
+                sim.place(-1, 0, np.radians(90))  # Facing left, so ahead is +y.
+                sim.d.qpos[sim.ball_pos : sim.ball_pos + 2] = -1 - left, ahead
+                mj.mj_forward(sim.m, sim.d)
+                self.assertEqual(self.game.ball_under(), under)
+
 
 class ReplayTests(unittest.TestCase):
     @classmethod
@@ -169,6 +214,18 @@ class ReplayTests(unittest.TestCase):
         replay = rerun(self.folder, 2)
         self.assertFalse(replay.matches)
         self.assertIn(f"now gives {recorded}, not the recorded out of time", replay.title)
+
+    def test_changed_touch_is_reported(self):
+        table = self.folder / "attempts.csv"
+        original = table.read_text()
+        self.addCleanup(table.write_text, original)
+        table.write_text(original.replace(str(self.results[0].touched), "1.5"))
+        replay = rerun(self.folder, 1)
+        self.assertFalse(replay.matches)
+        self.assertIn("DIFFERS FROM THE RECORD", replay.title)
+
+    def test_wedged_ball_is_trapped(self):
+        self.assertEqual(self.results[0].outcome, "trapped")
 
     def test_unknown_attempt(self):
         with self.assertRaisesRegex(SystemExit, "No attempt 11"):

@@ -104,7 +104,8 @@ class Duck:
         phase = math.tau * (self.tick % 27) / 27
         self.phase[:] = math.cos(phase), math.sin(phase)
         self.touch[:] = self.feet_down()
-        obs = np.concatenate([d.sensor("gyro").data, d.sensor("accelerometer").data+[1.3,0,0],
+        gyro, accel, _ = self.imu()
+        obs = np.concatenate([gyro, accel,
                               self.cmd, d.qpos[self.qindex]-self.home, d.qvel[self.vindex]*.05,
                               self.history.ravel(), self.target, self.touch, self.phase])
         action = self.net.run(None, {"obs": obs[None,:].astype(np.float32)})[0][0]
@@ -121,6 +122,11 @@ class Duck:
         self.check_fall()
         if not np.isfinite(d.qpos).all() or abs(d.time-self.tick*DT)>1e-5:
             raise FloatingPointError("Unexpected simulation reset")
+
+    def imu(self):
+        """Gyro, accelerometer and upright component. The offset compensates for the IMU mount."""
+        d = self.d
+        return d.sensor("gyro").data, d.sensor("accelerometer").data + [1.3,0,0], d.xmat[self.base,8]
 
     def feet_down(self):
         pairs = self.m.geom_bodyid[self.d.contact.geom]

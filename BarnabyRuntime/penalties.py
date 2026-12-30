@@ -135,13 +135,11 @@ class Game:
         self.tick += 1
         if not np.isfinite(d.qpos).all() or abs(d.time - self.tick * DT) > 1e-5:
             raise FloatingPointError("Unexpected simulation reset")
-        # The existing simulation compensates for its IMU mount.
-        imu = d.sensor("gyro").data, d.sensor("accelerometer").data + [1.3, 0, 0], d.xmat[sim.base, 8]
         frame = SimpleNamespace(q=d.qpos[sim.qindex], velocity=d.qvel[sim.vindex], volts=None)
         command = np.zeros(7)
         command[0] = forward
         with contextlib.redirect_stdout(io.StringIO()):
-            target = self.trial.step(d.time, frame, imu, sim.feet_down(), a, command=command)
+            target = self.trial.step(d.time, frame, sim.imu(), sim.feet_down(), a, command=command)
         if target is not None:
             d.ctrl[:] = target
 
@@ -428,7 +426,8 @@ def rerun(folder, number):
     game = Game(Setup(**json.loads((folder / "settings.json").read_text())))
     frames = []
     result = game.play(Attempt(**{f.name: float(row[f.name]) for f in fields(Attempt)}), frames)
-    matches = (result.outcome, result.end) == (row["outcome"], float(row["end"]))
+    recorded = [row[f.name] for f in fields(Result)]
+    matches = ["" if v is None else str(v) for v in astuple(result)] == recorded
     title = (
         f"Attempt {number}, {row['round']}: ball {side(float(row['position_cm']))}, "
         f"{describe(Setting(float(row['speed']), int(row['heading_deg'])))}\n"
@@ -438,7 +437,7 @@ def rerun(folder, number):
     elif result.outcome != row["outcome"]:
         title += f"DIFFERS FROM THE RECORD: now gives {result.outcome}, not the recorded {row['outcome']}"
     else:
-        title += f"DIFFERS FROM THE RECORD: {result.outcome}, but it ends at another time"
+        title += f"DIFFERS FROM THE RECORD: {result.outcome}, but the touch or the times are not the same"
     return Replay(game, frames, result, matches, title)
 
 

@@ -326,18 +326,21 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(len(rows), 1 + 90 + 180)
 
     def test_error_in_one_attempt_gives_no_verdict(self):
-        count = iter(range(1, 1000))
+        # Attempt 17 is in the first round, attempt 100 in the rolling check.
+        for number in (17, 100):
+            with self.subTest(number=number):
+                count = iter(range(1, 1000))
 
-        def play(attempt):
-            if next(count) == 17:
-                raise FloatingPointError("Unexpected simulation reset")
-            return Result("goal", 0.0, 1.0, 2.0, 9.0)
+                def play(attempt, count=count, number=number):
+                    if next(count) == number:
+                        raise FloatingPointError("Unexpected simulation reset")
+                    return Result("goal", 0.0, 1.0, 2.0, 9.0)
 
-        text, rows = self.run_test(play)
-        self.assertIn("No verdict", text)
-        self.assertIn("attempt 17", text)
-        self.assertNotIn("Test passed", text)
-        self.assertIn("invalid", rows[17])
+                text, rows = self.run_test(play)
+                self.assertIn("No verdict", text)
+                self.assertIn(f"attempt {number}:", text)
+                self.assertNotIn("Test passed", text)
+                self.assertIn("invalid", rows[number])
 
 
 if __name__ == "__main__":
