@@ -3,12 +3,14 @@
 import contextlib
 import io
 import sys
+import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 
 import mujoco as mj
 import numpy as np
-from penalties import START_GAP, TOE, Attempt, Game
+from penalties import SPEEDS, START_GAP, STRAIGHT, TOE, Attempt, Game, Runner, new_run, rerun
 from policy import ROOT, load_net
 
 sys.path.insert(0, str(ROOT.parent / "simulation"))
@@ -133,6 +135,44 @@ class AttemptTests(unittest.TestCase):
         sim.d.qvel[sim.ball_dof] = 0.8
         sim.d.qvel[sim.ball_dof + 4] = 0.8 / sim.radius
         self.assertEqual(self.game.finish().outcome, "no touch")
+
+
+class ReplayTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temp.cleanup)
+        game = Game(Setup(ball_diameter=0.14))
+        cls.folder = new_run(Path(temp.name), game.setup)
+        runner = Runner(game, dict.fromkeys(SPEEDS, 0.062), cls.folder)
+        with contextlib.redirect_stdout(io.StringIO()):
+            cls.results = runner.play(12, STRAIGHT, "A")
+
+    def test_replay_repeats_the_recorded_attempt(self):
+        for number in (1, 10):
+            replay = rerun(self.folder, number)
+            self.assertTrue(replay.matches)
+            self.assertEqual(replay.result, self.results[number - 1])
+            self.assertAlmostEqual(len(replay.frames) * 0.02, replay.result.end)
+
+    def test_replay_uses_the_ball_of_that_run(self):
+        self.assertAlmostEqual(rerun(self.folder, 1).game.sim.radius, 0.07)
+
+    def test_changed_record_is_reported(self):
+        table = self.folder / "attempts.csv"
+        original = table.read_text()
+        self.addCleanup(table.write_text, original)
+        recorded = self.results[1].outcome
+        rows = original.splitlines()
+        rows[2] = rows[2].replace(f",{recorded},", ",out of time,")
+        table.write_text("\n".join(rows) + "\n")
+        replay = rerun(self.folder, 2)
+        self.assertFalse(replay.matches)
+        self.assertIn(f"now gives {recorded}, not the recorded out of time", replay.title)
+
+    def test_unknown_attempt(self):
+        with self.assertRaisesRegex(SystemExit, "No attempt 11"):
+            rerun(self.folder, 11)
 
 
 if __name__ == "__main__":

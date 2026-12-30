@@ -1,10 +1,25 @@
 """Penalty scene and scoring rules. Offline, without physics steps."""
 
 import sys
+import tempfile
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 
 import mujoco as mj
 import numpy as np
+from penalties import (
+    POSITIONS,
+    SPEEDS,
+    STRAIGHT,
+    Result,
+    Runner,
+    Setting,
+    full_test,
+    make_attempt,
+    rolling_check,
+    run_rounds,
+)
 from penalty_rules import Referee, outcome, position_passes, verdict
 from policy import ROOT
 
@@ -187,6 +202,142 @@ class ScoringTests(unittest.TestCase):
         invalid = position_passes(["goal"] * 9 + ["invalid"])
         self.assertIsNone(invalid)
         self.assertIsNone(verdict([True] * 8 + [invalid]))
+
+
+def results(goals):
+    return [Result("goal" if i < goals else "wide", 0.0, 1.0, None, 9.0) for i in range(10)]
+
+
+class Script:
+    """Made-up attempts. goals(position, setting, starts, slowdown) gives goals out of ten."""
+
+    def __init__(self, goals):
+        self.goals, self.calls = goals, []
+
+    def __call__(self, position, setting, starts, slowdown=None):
+        self.calls.append((position, setting, starts, slowdown))
+        return results(self.goals(position, setting, starts, slowdown))
+
+    def played(self, starts):
+        return [c[:2] for c in self.calls if c[2] == starts]
+
+
+class RoundTests(unittest.TestCase):
+    good = POSITIONS[:6]  # One short of a pass.
+    bad = POSITIONS[6]
+
+    def fixes(self, goals):
+        """Six positions pass at once. goals() decides the rest."""
+        return Script(lambda p, s, starts, _: 10 if p in self.good else goals(p, s, starts))
+
+    def test_good_first_round_needs_no_fixes(self):
+        play = Script(lambda p, *_: 8 if p in POSITIONS[:7] else 0)
+        final, passed = run_rounds(play)
+        self.assertTrue(passed)
+        self.assertEqual(play.calls, [(p, STRAIGHT, "A", None) for p in POSITIONS])
+
+    def test_fixes_run_at_every_failed_position(self):
+        play = self.fixes(lambda *_: 0)
+        _, passed = run_rounds(play)
+        self.assertFalse(passed)
+        tried = play.played("B")
+        self.assertEqual({p for p, _ in tried}, set(POSITIONS[6:]))
+        self.assertEqual(len(set(tried)), 3 * 14)
+        self.assertNotIn(STRAIGHT, {s for _, s in tried})
+        self.assertEqual(play.played("C"), [])
+
+    def test_confirmed_fix_passes(self):
+        fix = Setting(0.15, -5)
+        play = self.fixes(lambda p, s, starts: 9 if (p, s) == (self.bad, fix) else 0)
+        final, passed = run_rounds(play)
+        self.assertTrue(passed)
+        self.assertEqual((final[self.bad].setting, final[self.bad].starts), (fix, "C"))
+
+    def test_lucky_fix_fails_without_a_second_try(self):
+        lucky, second = Setting(0.12, 5), Setting(0.15, 10)
+        counts = {(lucky, "B"): 8, (lucky, "C"): 6, (second, "B"): 8, (second, "C"): 10}
+        play = self.fixes(lambda p, s, starts: counts.get((s, starts), 0) if p == self.bad else 0)
+        final, passed = run_rounds(play)
+        self.assertFalse(passed)
+        self.assertEqual(play.played("C"), [(self.bad, lucky)])
+        self.assertEqual(final[self.bad].goals, 6)
+
+    def test_seven_goals_get_no_confirmation(self):
+        play = self.fixes(lambda p, s, starts: 7 if s == Setting(0.12, 5) else 0)
+        _, passed = run_rounds(play)
+        self.assertFalse(passed)
+        self.assertEqual(play.played("C"), [])
+
+    def test_ties_prefer_the_smaller_turn_then_the_usual_speed(self):
+        for equal, best in (
+            ({Setting(0.12, 10), Setting(0.15, -5)}, Setting(0.15, -5)),
+            ({Setting(0.15, 5), Setting(0.10, 5)}, Setting(0.10, 5)),
+        ):
+            play = self.fixes(lambda p, s, starts, equal=equal: 9 if s in equal else 0)
+            run_rounds(play)
+            self.assertEqual({s for _, s in play.played("C")}, {best})
+
+    def test_rolling_check_reuses_the_final_attempts(self):
+        play = Script(lambda p, s, starts, slowdown: 0 if slowdown == 0.3 else 10)
+        final, passed = run_rounds(play)
+        self.assertTrue(passed)
+        play.calls.clear()
+        self.assertEqual(rolling_check(final, play), {0.1: True, 0.3: False})
+        self.assertEqual(
+            play.calls, [(p, STRAIGHT, "A", slowdown) for slowdown in (0.1, 0.3) for p in POSITIONS]
+        )
+
+    def test_start_variations(self):
+        seen = set()
+        for speed in SPEEDS:
+            starts = [
+                make_attempt(p, Setting(speed, 0), name, k, 0.6 * speed, Setup(), 0.2)
+                for name in "ABC"
+                for k in range(10)
+                for p in (12, 0, -12)
+            ]
+            for i, a in enumerate(starts):
+                position = (12, 0, -12)[i % 3]
+                # Where his straight path passes the ball, against the undisturbed start.
+                meeting = a.y - a.x * np.tan(a.heading)
+                self.assertLessEqual(abs(meeting + position / 100), 0.015)
+            seen = {(a.x, a.y, a.heading) for a in starts}
+            self.assertEqual(len(seen), len(starts))
+            spread = [a.x for a in starts[:30:3]]
+            np.testing.assert_allclose(np.diff(spread), -0.6 * speed * 0.54 / 10)
+
+
+class RunnerTests(unittest.TestCase):
+    def run_test(self, play):
+        game = SimpleNamespace(setup=Setup(), play=play)
+        with tempfile.TemporaryDirectory() as folder:
+            runner = Runner(game, dict.fromkeys(SPEEDS, 0.06), Path(folder))
+            text = full_test(runner)
+            rows = (Path(folder) / "attempts.csv").read_text().splitlines()
+        return text, rows
+
+    def test_result_text(self):
+        text, rows = self.run_test(lambda a: Result("goal" if a.y < 0.08 else "fall", 0.03, 1.0, 2.0, 9.0))
+        self.assertIn("Test passed", text)
+        self.assertRegex(text, r"12 cm left +10/10")
+        self.assertRegex(text, r"12 cm right +0/10.*10 fall")
+        self.assertIn("Ball 12 cm, 50 g", text)
+        self.assertIn("would not change", text)
+        self.assertEqual(len(rows), 1 + 90 + 180)
+
+    def test_error_in_one_attempt_gives_no_verdict(self):
+        count = iter(range(1, 1000))
+
+        def play(attempt):
+            if next(count) == 17:
+                raise FloatingPointError("Unexpected simulation reset")
+            return Result("goal", 0.0, 1.0, 2.0, 9.0)
+
+        text, rows = self.run_test(play)
+        self.assertIn("No verdict", text)
+        self.assertIn("attempt 17", text)
+        self.assertNotIn("Test passed", text)
+        self.assertIn("invalid", rows[17])
 
 
 if __name__ == "__main__":
