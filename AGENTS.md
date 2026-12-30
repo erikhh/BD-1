@@ -1,0 +1,12 @@
+# Working on Barnaby
+
+- Start with [the project map](README.md) and [runtime notes](BarnabyRuntime/README.md). Keep the Windows checkout and the Pi deployment distinct.
+- Read the [coding standards](CODING_STANDARDS.md) before writing or reviewing code. Update them when a change establishes or retires a code rule.
+- Read the [review policy](REVIEW.md) before reviewing code. Update it when Barnaby's review practices change.
+- Inspect scripts, imports and constructors before using hardware. Default to offline work. Get explicit permission before enabling torque, moving joints, writing registers, calibrating, deploying or running a policy on the robot.
+- For motion previews use a visible MuJoCo window. Run `./tools/check.ps1` for offline tests. Add `-Replay` when local drive recordings are available.
+- Preserve the operator's release controls. Low voltage and voltage-only flags are diagnostic. Discuss changes to stop or release behaviour before implementing them.
+- Keep personal recordings, calibration and hardware identifiers local. Work in the parent project's code. Treat the two upstream submodules as pinned references.
+- When implementing or debugging a feature, related fixes in `docs/solutions/` are searchable by category and by the YAML fields `module`, `tags` and `problem_type`.
+- After a solved, verified problem, offer once to invoke the `ce-compound` skill at the completion checkpoint when the work corrected a wrong belief about how something behaves: an approach that failed, a review finding that exposed a real defect, or an assumption, document, or first diagnosis that turned out wrong. A naming, style, or preference change does not count. Work that went as first planned does not need the offer. Do not judge whether the lesson deserves a document: `ce-compound` decides whether it qualifies and what holds it (a test, a lint rule, a coding standard, or a learning), and writes nothing when nothing qualifies. Offer at the checkpoint so what it writes can ship in the PR that produced it, and only where the repository treats captured learnings as tracked, committed knowledge.
+- Write every report, summary, or handoff to the user through the `ce-noslop` skill. This applies when you are the top-level agent writing to the user, not when you are a subagent reporting to its caller. Do not apply it to code, config, verbatim quotes, or text the user asked to post as written.

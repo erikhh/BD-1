@@ -1,0 +1,7 @@
+[submodule "Open_Duck_Mini_Runtime"]
+	path = Open_Duck_Mini_Runtime
+	url = https://github.com/apirrone/Open_Duck_Mini_Runtime.git
+	ignore = untracked
+[submodule "simulation/Open_Duck_Playground"]
+	path = simulation/Open_Duck_Playground
+	url = https://github.com/apirrone/Open_Duck_Playground.git
