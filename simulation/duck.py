@@ -103,10 +103,7 @@ class Duck:
         # The reference file has a 0.54 s gait cycle at 50 Hz (27 samples).
         phase = math.tau * (self.tick % 27) / 27
         self.phase[:] = math.cos(phase), math.sin(phase)
-        pairs = m.geom_bodyid[d.contact.geom]
-        for j,foot in enumerate(self.feet):
-            self.touch[j] = np.any(((pairs[:,0]==foot) & (pairs[:,1]==self.floor)) |
-                                   ((pairs[:,1]==foot) & (pairs[:,0]==self.floor)))
+        self.touch[:] = self.feet_down()
         obs = np.concatenate([d.sensor("gyro").data, d.sensor("accelerometer").data+[1.3,0,0],
                               self.cmd, d.qpos[self.qindex]-self.home, d.qvel[self.vindex]*.05,
                               self.history.ravel(), self.target, self.touch, self.phase])
@@ -121,10 +118,19 @@ class Duck:
             wanted[[1,4,10,13]] += .045*np.clip(correction,-1,1)
         self.target = np.clip(wanted, self.target-5.24*DT, self.target+5.24*DT)
         d.ctrl[:] = self.target
-        self.tilt = math.degrees(math.acos(np.clip(d.xmat[self.base,8], -1, 1)))
-        self.fallen = self.tilt > 55 or d.qpos[2] < .075
+        self.check_fall()
         if not np.isfinite(d.qpos).all() or abs(d.time-self.tick*DT)>1e-5:
             raise FloatingPointError("Unexpected simulation reset")
+
+    def feet_down(self):
+        pairs = self.m.geom_bodyid[self.d.contact.geom]
+        on_floor = (pairs == self.floor).any(1)
+        return [bool(((pairs == foot).any(1) & on_floor).any()) for foot in self.feet]
+
+    def check_fall(self):
+        self.tilt = math.degrees(math.acos(np.clip(self.d.xmat[self.base,8], -1, 1)))
+        self.fallen = self.tilt > 55 or self.d.qpos[2] < .075
+        return self.fallen
 
     def features(self):
         # The added policy sees IMU, foot contacts, gait clock and speed request only.

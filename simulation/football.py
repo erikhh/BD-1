@@ -112,7 +112,7 @@ class Football(Duck):
         self.ball_pos = m.joint("ball").qposadr[0]
         self.ball_dof = m.joint("ball").dofadr[0]
         self.ball_body = m.body("ball").id
-        self.goal_body = m.body("goal").id
+        self.goal_geoms = np.flatnonzero(m.geom_bodyid == m.body("goal").id)
         self.soles = [m.geom(f"{side}_foot_bottom_tpu").id for side in ("left", "right")]
         self.robot_geoms = np.flatnonzero(m.body_rootid[m.geom_bodyid] == self.base)
 
@@ -133,8 +133,7 @@ class Football(Duck):
         m, d = self.m, self.d
         force = d.xfrc_applied[self.ball_body]
         force[:2] = 0
-        pairs = d.contact.geom
-        on_floor = ((pairs == self.ball).any(1) & (pairs == self.floor_geom).any(1)).any()
+        on_floor = any(self.ball in pair and self.floor_geom in pair for pair in d.contact.geom.tolist())
         velocity = d.qvel[self.ball_dof:self.ball_dof + 2]
         speed = math.hypot(*velocity)
         if on_floor and speed:

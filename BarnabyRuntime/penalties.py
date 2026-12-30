@@ -94,6 +94,9 @@ class Game:
         self.setup = setup
         self.sim = Football(setup)
         self.net = load_net()
+        # Plain sets are much faster than arrays for the few contacts in each physics step.
+        self.robot_geoms = set(self.sim.robot_geoms.tolist())
+        self.goal_geoms = set(self.sim.goal_geoms.tolist())
 
     def start(self, attempt):
         self.attempt = attempt
@@ -119,38 +122,28 @@ class Game:
 
     def step(self, forward, a):
         """One 20 ms policy tick. The ball is checked after each physics step."""
-        sim = self.sim
-        m, d = sim.m, sim.d
+        sim, d = self.sim, self.sim.d
         for _ in range(10):
             sim.roll()
-            pairs = d.contact.geom
-            other = pairs[(pairs == sim.ball).any(1)].ravel()
-            bodies = m.geom_bodyid[other]
-            touched = (m.body_rootid[bodies] == sim.base).any()
-            self.referee.see(d.time, d.xpos[sim.ball_body], touched, (bodies == sim.goal_body).any())
+            other = {g for pair in d.contact.geom.tolist() if sim.ball in pair for g in pair}
+            touched = not other.isdisjoint(self.robot_geoms)
+            self.referee.see(
+                d.time, d.xpos[sim.ball_body], touched, not other.isdisjoint(self.goal_geoms)
+            )
             if touched and self.offset is None:
                 self.offset = float(self.ball_from_him()[1])
         self.tick += 1
         if not np.isfinite(d.qpos).all() or abs(d.time - self.tick * DT) > 1e-5:
             raise FloatingPointError("Unexpected simulation reset")
-        pairs = m.geom_bodyid[d.contact.geom]
-        on_floor = (pairs == sim.floor).any(1)
-        feet = [bool(((pairs == foot).any(1) & on_floor).any()) for foot in sim.feet]
         # The existing simulation compensates for its IMU mount.
         imu = d.sensor("gyro").data, d.sensor("accelerometer").data + [1.3, 0, 0], d.xmat[sim.base, 8]
         frame = SimpleNamespace(q=d.qpos[sim.qindex], velocity=d.qvel[sim.vindex], volts=None)
         command = np.zeros(7)
         command[0] = forward
         with contextlib.redirect_stdout(io.StringIO()):
-            target = self.trial.step(d.time, frame, imu, feet, a, command=command)
+            target = self.trial.step(d.time, frame, imu, sim.feet_down(), a, command=command)
         if target is not None:
             d.ctrl[:] = target
-
-    def fallen(self):
-        """The rule in simulate.py."""
-        d = self.sim.d
-        tilt = math.degrees(math.acos(np.clip(d.xmat[self.sim.base, 8], -1, 1)))
-        return tilt > 55 or d.qpos[2] < 0.075
 
     def ball_speed(self):
         return math.hypot(*self.sim.d.qvel[self.sim.ball_dof : self.sim.ball_dof + 2])
@@ -193,7 +186,7 @@ class Game:
             now = self.sim.d.time
             if driving and self.trial.phase != "policy":
                 raise RuntimeError("He did not start walking")
-            if self.fallen():
+            if self.sim.check_fall():
                 break
             if self.referee.crossed == "in":
                 if self.trial.phase == "waiting":
@@ -207,7 +200,7 @@ class Game:
         return Result(
             outcome=outcome(
                 self.referee,
-                fallen=self.fallen(),
+                fallen=self.sim.fallen,
                 under=self.ball_under(),
                 time=now,
                 ball_speed=self.ball_speed(),
@@ -306,7 +299,7 @@ def rolling_check(final, play):
     """Verdict at other rolling slowdowns, with the same settings and starts."""
     return {
         slowdown: verdict(
-            [Block(*b[:2], play(p, *b[:2], slowdown)).passes for p, b in final.items()]
+            [b._replace(results=play(p, b.setting, b.starts, slowdown)).passes for p, b in final.items()]
         )
         for slowdown in CHECK_SLOWDOWNS
     }
