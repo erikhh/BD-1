@@ -1,12 +1,19 @@
 """Penalty checks that step the simulator. No hardware or window."""
 
+import contextlib
+import io
 import sys
 import unittest
+from types import SimpleNamespace
 
+import mujoco as mj
 import numpy as np
-from policy import ROOT
+from penalties import START_GAP, TOE, Attempt, Game
+from policy import ROOT, load_net
 
 sys.path.insert(0, str(ROOT.parent / "simulation"))
+from duck import Duck
+from first_steps import FirstSteps
 from football import Football, Setup
 
 
@@ -40,6 +47,92 @@ class RollingTests(unittest.TestCase):
             with self.subTest(speed=speed, slowdown=slowdown):
                 distance = rolling_distance(speed, slowdown)
                 self.assertLess(abs(distance - expected), 0.1 * expected, distance)
+
+
+def existing_walk(x, y, ticks):
+    """Drive the flat scene the way simulate.py and heading_demo.py do."""
+    sim, trial = Duck("flat"), FirstSteps(load_net(), drive=True)
+    m, d = sim.m, sim.d
+    d.qpos[:2] = x, y
+    mj.mj_forward(m, d)
+    states = []
+    for i in range(ticks):
+        mj.mj_step(m, d, nstep=10)
+        pairs = m.geom_bodyid[d.contact.geom]
+        feet = [
+            np.any(
+                ((pairs[:, 0] == k) & (pairs[:, 1] == sim.floor))
+                | ((pairs[:, 1] == k) & (pairs[:, 0] == sim.floor))
+            )
+            for k in sim.feet
+        ]
+        gyro = d.sensor("gyro").data
+        accel = d.sensor("accelerometer").data + [1.3, 0, 0]
+        frame = SimpleNamespace(q=d.qpos[sim.qindex], velocity=d.qvel[sim.vindex], volts=None)
+        command = np.zeros(7)
+        command[0] = 0.12 if i > 100 else 0
+        with contextlib.redirect_stdout(io.StringIO()):
+            target = trial.step(
+                d.time, frame, (gyro, accel, d.xmat[sim.base, 8]), feet, i == 100, command=command
+            )
+        if target is not None:
+            d.ctrl[:] = target
+        states.append(d.qpos.copy())
+    return np.array(states)
+
+
+class AttemptTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.game = Game()
+
+    def test_walk_is_unchanged_with_the_ball_out_of_reach(self):
+        # Two seconds standing, then ten seconds driving, five metres from the ball.
+        ticks = 600
+        frames = []
+        self.game.play(Attempt(x=-5, y=0, heading=0, speed=0.12, limit=10.02), frames)
+        walked = np.array(frames)[:ticks, :21]
+        expected = existing_walk(-5, 0, ticks)
+        self.assertGreater(expected[-1, 0] - expected[0, 0], 0.4)
+        np.testing.assert_array_equal(walked, expected)
+
+    def test_same_attempt_gives_the_same_result(self):
+        attempt = Attempt(x=-0.4, y=-0.06, heading=0, speed=0.12, limit=6)
+        first, other, second = [], [], []
+        a = self.game.play(attempt, first)
+        self.game.play(Attempt(x=-0.4, y=0.06, heading=0, speed=0.12, limit=6), other)
+        b = self.game.play(attempt, second)
+        self.assertEqual(a, b)
+        np.testing.assert_array_equal(first, second)
+        self.assertFalse(np.array_equal(first, other))
+
+    def test_ball_on_his_left_is_left_of_his_centre_line(self):
+        for offset in (0.12, -0.12):
+            self.game.sim.place(-0.3, -offset, 0)
+            self.assertAlmostEqual(self.game.ball_from_him()[1], offset)
+
+    def test_turned_start_keeps_the_spot_and_the_heading_correction(self):
+        frames = []
+        heading = np.radians(10)
+        self.game.play(Attempt(x=-2, y=0, heading=heading, speed=0.12, limit=10), frames)
+        x, y = np.array(frames)[:, :2].T
+        self.assertLess(np.hypot(x[0] + 2, y[0]), 0.002)
+        # Barnaby drifts left by about 14% of the distance. Without correction he turns away.
+        self.assertTrue(self.game.trial.policy.moving)
+        walked = np.degrees(np.arctan2(y[-1] - y[150], x[-1] - x[150]))
+        self.assertLess(abs(walked - 10 - 8), 6)
+
+    def test_ball_out_of_his_path(self):
+        result = self.game.play(Attempt(x=-START_GAP - TOE - 0.06, y=-0.4, heading=0, speed=0.15, limit=60))
+        self.assertEqual(result.outcome, "no touch")
+        self.assertLess(result.end, 30)
+
+    def test_ball_rolls_in_while_he_stands(self):
+        sim = self.game.sim
+        self.game.start(Attempt(x=-1, y=0, heading=0, speed=0.12, limit=10))
+        sim.d.qvel[sim.ball_dof] = 0.8
+        sim.d.qvel[sim.ball_dof + 4] = 0.8 / sim.radius
+        self.assertEqual(self.game.finish().outcome, "no touch")
 
 
 if __name__ == "__main__":

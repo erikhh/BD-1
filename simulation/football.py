@@ -112,7 +112,16 @@ class Football(Duck):
         self.ball_pos = m.joint("ball").qposadr[0]
         self.ball_dof = m.joint("ball").dofadr[0]
         self.ball_body = m.body("ball").id
+        self.goal_body = m.body("goal").id
+        self.soles = [m.geom(f"{side}_foot_bottom_tpu").id for side in ("left", "right")]
         self.robot_geoms = np.flatnonzero(m.body_rootid[m.geom_bodyid] == self.base)
+
+    def place(self, x, y, heading):
+        """Stand Barnaby at a spot on the floor. Heading is in radians, left positive."""
+        self.reset()
+        self.d.qpos[:2] = x, y
+        self.d.qpos[3:7] = math.cos(heading / 2), 0, 0, math.sin(heading / 2)
+        mj.mj_forward(self.m, self.d)
 
     def roll(self):
         """One physics step, slowing the ball while it is on the floor.
