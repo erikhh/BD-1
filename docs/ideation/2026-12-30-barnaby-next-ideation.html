@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barnaby’s next trick | BD-1</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:18px}body{margin:0;color:#173633;background:#f8f7f1;font:17px/1.53 "Segoe UI",sans-serif}main{max-width:790px;padding:46px 26px;margin:auto}p,dd{margin:0 0 13px}a{color:#08665d;text-underline-offset:3px}a:hover{color:#a24519}h1,h2,h3{font:normal 2.15rem/1.12 Georgia,serif;letter-spacing:-.03em;margin:0 0 18px}h1{font-size:clamp(2.35rem,6.6vw,4.1rem)}h2{margin-top:42px}h3{font-size:1.75rem}header .lead{font-size:1.23rem;max-width:60ch}.kicker,nav,summary,footer,.facts,dt,figcaption,th{font:600 .88rem/1.5 "Segoe UI",sans-serif;color:#456560}.kicker{display:flex;justify-content:space-between;margin-bottom:24px;letter-spacing:.1em;text-transform:uppercase}.kicker span,b{color:#a03c13}summary{cursor:pointer}nav,.facts{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:22px}ol{padding-left:22px}li{margin:4px 0}article{padding:clamp(17px,4vw,32px);border:1px solid #c8d6cf;background:white;border-radius:16px;margin:22px 0}article:first-of-type{background:#edf6f1}article .facts{margin:0 0 15px;justify-content:space-between}dl{margin:14px 0 0}dt{color:#166154}dd{margin:3px 0 12px}dd:last-child{margin:0}figure{padding:12px;background:#f3f4ee;border-radius:10px;margin:20px 0}.scroll{overflow-x:auto}svg{display:block;width:100%;min-width:500px}svg text{font:600 16px "Segoe UI",sans-serif;fill:#173633}svg .note{fill:#93401f}figcaption{font-weight:400;margin:8px 5px 0}table{width:100%;border-collapse:collapse;font-size:.95rem}th,td{text-align:left;padding:10px 8px;vertical-align:top;border-bottom:1px solid #c8d6cf}td:nth-child(2){font-weight:600;width:32%}footer{margin-top:36px}code{font-size:.87em;overflow-wrap:anywhere}p,td,dd{overflow-wrap:anywhere}
+@media(max-width:580px){main{padding:25px 14px}body{font-size:16px}h2{font-size:1.8rem}h3{font-size:1.5rem}th,td{padding:8px 4px}figure{margin-inline:-6px;padding:7px}.kicker{font-size:.75rem}}
+@media print{body{background:white;font-size:11pt}nav,summary{display:none}main{padding:0}article,figure,tr{break-inside:avoid}h2{break-after:avoid}}
+h4{font:normal 1.4rem/1.2 Georgia,serif;color:#134942;margin:30px 0 12px}
+#idea6 ul{padding-left:22px}#idea6 li{margin:0 0 14px}#idea6 table{margin:0 0 16px}
+#idea6 td:first-child{width:24%;font-weight:600}#idea6 td:nth-child(2){font-weight:400;width:33%}
+@media print{#idea6{break-inside:auto}h4,dt{break-after:avoid}}
+</style></head>
+<body><main>
+<header><div class="kicker"><span>Barnaby Duckworth &nbsp; / &nbsp; BD-1</span><time>2026-12-30</time></div>
+<h1>What’s next for Barnaby?</h1>
+<p class="lead"><b>Try the double take.</b> Change one of two parts on the bench. Barnaby turns to the part, looks back at you and turns to it again. Can you tell what he noticed? Do you want to show him something else?</p>
+<p>For a game you can play on the same side, try <a href="#idea6">Teammates</a>. You set up the shot and Barnaby tries to finish it.</p>
+</header>
+<details><summary>Document metadata</summary><dl><dt>topic</dt><dd>barnaby-next</dd><dt>mode</dt><dd>repo-grounded</dd><dt>focus</dt><dd>What's the best next thing for Barnaby?</dd></dl></details>
+<nav aria-label="Contents"><a href="#context">Codebase Context</a><a href="#axes">Topic Axes</a><a href="#ranked">Ranked Ideas</a><a href="#cuts">Rejection Summary</a></nav>
+<section id="context"><h2>Codebase Context</h2>
+<p><a href="../../STRATEGY.md#key-metrics">Barnaby’s primary measure</a> is how many days you voluntarily interact with him outside development and testing. The double take earned first place in the original comparison because it gives you something to share with him and a reason to do it again. If precision walking takes priority, the inspection bay is the stronger choice.</p>
+<p>The <a href="../../BarnabyRuntime/README.md#one-tap-xbox-driving">Xbox drive</a> already has steering and heading correction. Four head commands are unused, and the same <a href="../../BarnabyRuntime/policy.py">policy</a> produces all 14 joint targets. Independent gaze remains unproven. The <a href="https://github.com/apirrone/Open_Duck_Mini_Runtime#run-the-walk-">upstream runtime</a> warns of possible damage from its own experimental head control.</p>
+<p><a href="https://machinelearning.apple.com/research/elegnt-expressive-functional-movement">Apple’s study of a robot lamp</a> found that expressive movement encouraged engagement, especially in social tasks. <a href="https://la.disneyresearch.com/publication/design-and-control-of-a-bipedal-robotic-character/">Disney’s biped</a> paired an operator with a trained motion controller. Both give reasons to try a gesture. Whether Barnaby’s turns convey attention is still an open question.</p>
+<p>All six ideas start in visible MuJoCo on Windows. The Pi camera diagnostic checks still capture. Its presence in the code says little about what Barnaby can see today. Any powered trial or deployment needs separate approval. The existing operator controls stay in charge.</p></section>
+<section id="axes"><h2>Topic Axes</h2><ul><li>Walking and balance</li><li>Finding and reaching places</li><li>Expressing attention and playing together</li><li>Learning from experience</li></ul></section>
+<section id="ranked"><h2>Ranked Ideas</h2>
+<ol><li><a href="#idea1">The double take</a></li><li><a href="#idea2">Back out of the inspection bay</a></li><li><a href="#idea3">How far does zero take him?</a></li><li><a href="#idea4">The two-book challenge</a></li><li><a href="#idea5">Let Barnaby pick the rematch</a></li><li><a href="#idea6">Teammates · You pass, Barnaby scores</a></li></ol>
+<p>The map compares effort with the immediate payoff, from understanding movement to playing together. The first five keep their original order. Football is the sixth idea by request and the strongest choice for playing together. Its position on the map reflects the full game, including independent steering.</p>
+<figure><div class="scroll"><svg viewBox="0 0 640 270" role="img" aria-labelledby="fig0" xmlns="http://www.w3.org/2000/svg"><title id="fig0">Positions reflect judgment about each idea’s immediate payoff and effort. No trials have run.</title><path d="M32 30V231H610" fill="none" stroke="#718984" stroke-width="2"/><path d="M27 36l5 -10 5 10M605 226l10 5 -10 5" fill="none" stroke="#718984" stroke-width="2"/>
+<text x="46" y="33">More reason to play together</text><text x="46" y="219">More insight into movement</text><text x="32" y="257">Less effort</text><text x="614" y="257" text-anchor="end">More effort</text>
+<circle cx="308" cy="57" r="7" fill="#b9430b"/><text x="322" y="62" class="note">1  Double take</text><circle cx="374" cy="133" r="7" fill="#13645b"/><text x="388" y="138" >2  Inspection bay</text><circle cx="70" cy="173" r="7" fill="#13645b"/><text x="84" y="178" >3  Zero request</text><circle cx="486" cy="97" r="7" fill="#13645b"/><text x="500" y="102" >4  Books</text><circle cx="243" cy="170" r="7" fill="#13645b"/><text x="257" y="175" >5  Rematch</text><circle cx="494" cy="33" r="7" fill="#b9430b"/><text x="508" y="38" class="note">6  Football</text></svg></div><figcaption>Illustrative · Positions reflect judgment about each idea’s immediate payoff and effort. No trials have run.</figcaption></figure>
+<article id="idea1">
+<h3>1. The double take</h3>
+<div class="facts"><span>Axis · Expressing attention and playing together</span><span>Complexity · Medium</span></div>
+<p>You swap one of two parts on a virtual workbench. Barnaby turns toward it, turns back to you as if to ask “Did you see that?”, then faces the part again. Would you reach for another part?</p>
+<figure><div class="scroll"><svg viewBox="0 0 640 157" role="img" aria-labelledby="fig1" xmlns="http://www.w3.org/2000/svg"><title id="fig1">Seen from above, Barnaby turns to the changed part on the right, back to you in the middle, then right again.</title><g transform="translate(110 0)"><rect x="-78" y="35" width="23" height="23" rx="4" fill="#809c9a"/><circle cx="66" cy="46" r="13" fill="#c7551f"/><text text-anchor="middle" y="24">You</text><path d="M22 78L47 60" stroke="#0f645c" stroke-dasharray="4 3" stroke-width="3"/><g transform="translate(0 94) rotate(54)"><circle r="19" fill="#125853"/><path d="M-9 -5 L0 -24 L9 -5Z" fill="#ffb650"/><circle cx="-6" cy="3" r="3" fill="white"/><circle cx="6" cy="3" r="3" fill="white"/></g><text text-anchor="middle" y="143">1   Notice</text></g><g transform="translate(319 0)"><rect x="-78" y="35" width="23" height="23" rx="4" fill="#809c9a"/><circle cx="66" cy="46" r="13" fill="#c7551f"/><text text-anchor="middle" y="24">You</text><path d="M0 68V33" stroke="#0f645c" stroke-dasharray="4 3" stroke-width="3"/><g transform="translate(0 94) rotate(0)"><circle r="19" fill="#125853"/><path d="M-9 -5 L0 -24 L9 -5Z" fill="#ffb650"/><circle cx="-6" cy="3" r="3" fill="white"/><circle cx="6" cy="3" r="3" fill="white"/></g><text text-anchor="middle" y="143">2   Check back</text></g><g transform="translate(528 0)"><rect x="-78" y="35" width="23" height="23" rx="4" fill="#809c9a"/><circle cx="66" cy="46" r="13" fill="#c7551f"/><text text-anchor="middle" y="24">You</text><path d="M22 78L47 60" stroke="#0f645c" stroke-dasharray="4 3" stroke-width="3"/><g transform="translate(0 94) rotate(54)"><circle r="19" fill="#125853"/><path d="M-9 -5 L0 -24 L9 -5Z" fill="#ffb650"/><circle cx="-6" cy="3" r="3" fill="white"/><circle cx="6" cy="3" r="3" fill="white"/></g><text text-anchor="middle" y="143">3   Confirm</text></g></svg></div><figcaption>Illustrative · Seen from above, Barnaby turns to the changed part on the right, back to you in the middle, then right again.</figcaption></figure>
+<dl><dt>Basis</dt><dd>Quoted from <code>STRATEGY.md:20</code> — “spontaneously showing him something interesting”. The <a href="../../BarnabyRuntime/README.md#one-tap-xbox-driving">drive notes</a> confirm that “right stick X turns.” A whole-body turn could make attention visible with the gait he already has.</dd>
+<dt>Why it matters</dt><dd>In a visible MuJoCo scene, the person moving the part can supply the side privately. A second person who missed the swap guesses left or right from Barnaby’s movement alone. Compare a single turn with the double take. If the extra glance keeps the choice clear and someone offers another round unprompted, it earns its place. Returning to the game on another day is stronger evidence.</dd>
+<dt>Downsides</dt><dd>The supplied side tests expression only. A fixed camera comparing two views, including unchanged scenes, would be a separate perception experiment. Extra turns may move his feet or muddy the answer. If the single turn works better, keep it.</dd></dl>
+</article>
+<article id="idea2">
+<h3>2. Back out of the inspection bay</h3>
+<div class="facts"><span>Axis · Finding and reaching places</span><span>Complexity · Medium</span></div>
+<p>A part sits beyond a narrow marked lane. Barnaby enters, faces the part from a marked viewing spot, then backs out to the entrance. The operator steers in simulation. The challenge is to finish both legs upright and inside the lane.</p>
+<figure><div class="scroll"><svg viewBox="0 0 640 171" role="img" aria-labelledby="fig2" xmlns="http://www.w3.org/2000/svg"><title id="fig2">The same lane serves the approach and the reverse exit. Barnaby faces the part on both legs.</title><path d="M90 25H545M90 130H545" stroke="#789591" stroke-width="4"/><path d="M93 34V121M415 35H502V120H415Z" stroke="#b65624" stroke-dasharray="6 4" stroke-width="2" fill="none"/><g transform="translate(143 77) rotate(90)"><circle r="19" fill="#125853"/><path d="M-9 -5 L0 -24 L9 -5Z" fill="#ffb650"/><circle cx="-6" cy="3" r="3" fill="white"/><circle cx="6" cy="3" r="3" fill="white"/></g><g transform="translate(459 77) rotate(90)"><circle r="19" fill="#125853"/><path d="M-9 -5 L0 -24 L9 -5Z" fill="#ffb650"/><circle cx="-6" cy="3" r="3" fill="white"/><circle cx="6" cy="3" r="3" fill="white"/></g><rect x="548" y="53" width="49" height="49" rx="5" fill="#c7551f"/><path d="M189 57H389l-10 -6m10 6 -10 6M389 96H189l10 -6m-10 6 10 6" fill="none" stroke="#135852" stroke-width="3"/><g text-anchor="middle"><text x="286" y="48">Approach</text><text x="286" y="118">Reverse</text><text x="116" y="158">Entrance</text><text x="458" y="158">Viewing spot</text><text x="574" y="158">Part</text></g></svg></div><figcaption>Illustrative · The same lane serves the approach and the reverse exit. Barnaby faces the part on both legs.</figcaption></figure>
+<dl><dt>Basis</dt><dd>Quoted from <code>BarnabyRuntime/README.md:103</code> — “Tap A again for a zero-speed cycle followed by a return to the standing pose.” Where the feet settle may depend on when the driver taps A in the 27-tick gait.</dd>
+<dt>Why it matters</dt><dd>Score the approach and exit separately. Compare the pose at the tap with the final footprints and facing direction after the existing return to standing. A clean approach followed by a crooked exit tells you where to spend the next walking experiment.</dd>
+<dt>Downsides</dt><dd>The current preview lacks the full interactive drive sequence. Driver timing can hide a gait problem. Matched commands help separate the two. The marked spot supplies the destination, so success would still leave autonomous navigation open.</dd></dl>
+</article>
+<article id="idea3">
+<h3>3. How far does zero take him?</h3>
+<div class="facts"><span>Axis · Walking and balance</span><span>Complexity · Low</span></div>
+<p>Give the frozen gait equal time to walk forward, reverse and accept a zero request from the same starting pose in three separate trials. Compare signed distance, heading drift and falls on flat ground.</p>
+<figure><div class="scroll"><svg viewBox="0 0 640 175" role="img" aria-labelledby="fig3" xmlns="http://www.w3.org/2000/svg"><title id="fig3">A longer forward trip than reverse would put their midpoint ahead of the start. Idle travel could end near it.</title><path d="M310 18V145" stroke="#829d97" stroke-width="2" stroke-dasharray="4 4"/><g stroke="#15655d" stroke-width="6"><path d="M310 34H575M310 81H144"/><path d="M310 126H360" stroke="#bc4e18"/></g><text x="365" y="24">Forward</text><text x="144" y="69">Reverse</text><text x="374" y="132" class="note">Idle</text><text x="310" text-anchor="middle" y="164">Start</text><path d="M359.5 47V102" stroke="#b74a13" stroke-width="2"/><text class="note" x="373" y="83">Midpoint</text></svg></div><figcaption>Illustrative · A longer forward trip than reverse would put their midpoint ahead of the start. Idle travel could end near it.</figcaption></figure>
+<dl><dt>Basis</dt><dd>Quoted from <code>BarnabyRuntime/README.md:89</code> — “Even a zero request can move the robot.” The <a href="../../README.md#walking-experiments">walking notes</a> call for matched forward and reverse trials. The current controller comparison uses a forward command of 0.12 m/s.</dd>
+<dt>Why it matters</dt><dd>If forward travel exceeds backward travel, compare the midpoint of the two signed distances with the idle result. Similar values suggest a shared drift worth testing. A large mismatch points to different behavior at different commands. This is the cheapest way here to inform a gait change.</dd>
+<dt>Downsides</dt><dd>The midpoint alone cannot identify a cause. The raised strips in <code>simulation/duck.py</code> lie ahead of the start, so an unmatched reverse run would see different terrain. Simulated distances also need independent physical evidence before they describe Barnaby on the floor.</dd></dl>
+</article>
+<article id="idea4">
+<h3>4. The two-book challenge</h3>
+<div class="facts"><span>Axis · Finding and reaching places</span><span>Complexity · High</span></div>
+<p>Stand two books upright, one behind the other, both covers facing Barnaby. Ask him to tell you both titles, front book first. He can read one from the start. Can he find a view of the second, remember the first and give you both in order?</p>
+<figure><div class="scroll"><svg viewBox="0 0 640 451" role="img" aria-labelledby="fig4" xmlns="http://www.w3.org/2000/svg">
+<title id="fig4">Top view of the two books. A sideways move lets both ends of the rear title clear the front cover.</title>
+<path d="M235 363V202" stroke="#79918e" stroke-width="2.5" stroke-dasharray="6 5"/>
+<path d="M205 40L385 390L265 40Z" fill="#d0e6dc" stroke="#15655d" stroke-width="2"/>
+<path d="M195 35H275M195 185H275" stroke="#1b3435" stroke-width="10"/>
+<path d="M205 40H265M205 190H265" stroke="#bc4e18" stroke-width="5"/>
+<text x="179" y="41" text-anchor="end">Rear book</text><text x="179" y="191" text-anchor="end">Front book</text>
+<text x="300" y="42" class="note">12 cm of title text</text>
+<path d="M165 51V176M160 51H170M160 176H170M165 203V390M160 203H170M160 390H170" fill="none" stroke="#738886" stroke-width="2"/>
+<text x="149" y="116" text-anchor="end">30 cm</text><text x="149" y="300" text-anchor="end">40 cm</text>
+<text x="359" y="154">Both ends of the title</text><text x="359" y="176">come into view</text>
+<g transform="translate(235 390) rotate(0)"><circle r="19" fill="#125853"/><path d="M-9 -5 L0 -24 L9 -5Z" fill="#ffb650"/><circle cx="-6" cy="3" r="3" fill="white"/><circle cx="6" cy="3" r="3" fill="white"/></g><g transform="translate(385 390) rotate(-23)"><circle r="19" fill="#125853"/><path d="M-9 -5 L0 -24 L9 -5Z" fill="#ffb650"/><circle cx="-6" cy="3" r="3" fill="white"/><circle cx="6" cy="3" r="3" fill="white"/></g>
+<path d="M262 390H357l-10 -6m10 6 -10 6" fill="none" stroke="#135852" stroke-width="3"/><text x="310" y="378" text-anchor="middle">30 cm</text>
+<text x="235" text-anchor="middle" y="435">First view</text><text x="385" text-anchor="middle" y="435">Second view</text>
+</svg></div><figcaption>Illustrative · Top view with two 16 cm covers. The orange lines mark the titles. The green wedge shows what the camera needs to see from the second position.</figcaption></figure>
+<dl><dt>Basis</dt><dd>Quoted from <code>STRATEGY.md:54</code> — “Navigation gives locomotion a purpose and exposes limitations that isolated walking experiments might miss.” Here the missing title tells Barnaby exactly why he needs a new viewpoint.</dd>
+<dt>Why it matters</dt><dd>In visible MuJoCo, use simple covers with large titles. A human can steer the first attempt to find out whether the text becomes readable. The more interesting test is whether Barnaby chooses his own viewpoint when you change the gap. A correct answer names both books in order from camera images alone. Keep the two views alongside the answer so you can check what he saw.</dd>
+<dt>How far sideways?</dt><dd>In the example, the camera starts 40 cm from the first cover and the second is 30 cm farther back. With parallel, aligned 16 cm covers and a centered 12 cm title, the far end of the lettering clears the front edge after about 27 cm of sideways travel. The drawing shows 30 cm. Moving the books closer together makes the peek harder.</dd>
+<dt>Downsides</dt><dd>This estimate ignores book thickness, camera height, lens limits and body sway. Clear sightlines alone cannot guarantee readable letters. If a title is unclear, Barnaby can say which one he still needs to see. Trying an unfamiliar pair and swapping their order makes a memorized answer easier to spot.</dd></dl>
+</article>
+<article id="idea5">
+<h3>5. Let Barnaby pick the rematch</h3>
+<div class="facts"><span>Axis · Learning from experience</span><span>Complexity · Medium</span></div>
+<p>Suppose a walk veers right. Barnaby proposes a repeat facing the opposite way and shows two predicted paths. A bias tied to his body would turn with him. A bias tied to the room would keep pulling toward the same wall.</p>
+<figure><div class="scroll"><svg viewBox="0 0 640 213" role="img" aria-labelledby="fig5" xmlns="http://www.w3.org/2000/svg"><title id="fig5">After a half turn, a rightward bias follows Barnaby to the left of the page. A pull toward the right wall stays on the right.</title><g transform="translate(151 168) rotate(0)"><circle r="19" fill="#125853"/><path d="M-9 -5 L0 -24 L9 -5Z" fill="#ffb650"/><circle cx="-6" cy="3" r="3" fill="white"/><circle cx="6" cy="3" r="3" fill="white"/></g><g transform="translate(458 54) rotate(180)"><circle r="19" fill="#125853"/><path d="M-9 -5 L0 -24 L9 -5Z" fill="#ffb650"/><circle cx="-6" cy="3" r="3" fill="white"/><circle cx="6" cy="3" r="3" fill="white"/></g><path d="M151 140Q154 87 209 58M458 82Q456 134 398 165" stroke="#0e625b" fill="none" stroke-width="4"/><path d="M458 82Q459 134 518 165" stroke="#b84315" stroke-width="4" stroke-dasharray="6 4" fill="none"/><g text-anchor="middle"><text x="151" y="25">First walk</text><text x="458" y="19">Opposite heading</text><text x="365" y="193">Body bias</text><text class="note" x="545" y="193">Room bias</text></g></svg></div><figcaption>Illustrative · After a half turn, a rightward bias follows Barnaby to the left of the page. A pull toward the right wall stays on the right.</figcaption></figure>
+<dl><dt>Basis</dt><dd>Argument — Two explanations that agree on the first walk can disagree after a half turn. On otherwise uniform ground, comparing those predictions against a fresh run gives Barnaby a useful role in the investigation.</dd>
+<dt>Why it matters</dt><dd>Choose a repeat where the predictions diverge most, then show which came closer. This makes the “fellow engineer” in <code>STRATEGY.md:18</code> tangible. It becomes valuable once a repeatable miss is worth explaining.</dd>
+<dt>Downsides</dt><dd>Both effects can coexist. One repeat cannot prove a cause. A physical comparison would need independent room coordinates because <code>BarnabyRuntime/replay_motion.py:33</code> lacks measured world position.</dd></dl>
+</article>
+<article id="idea6">
+<h3>6. Teammates · You pass, Barnaby scores</h3>
+<div class="facts"><span>Axis · Expressing attention and playing together</span><span>Complexity · High</span></div>
+<p>You roll a small foam ball in from the side. It comes to rest a little wide of a miniature goal. Barnaby takes the long way around it, squares up and walks the ball over the line. You both get a point. Next time you try a trickier angle.</p>
+<p><b>The rule that makes it a team game</b> is that both of you have to contribute. You choose where to put the pass. Barnaby chooses his approach and supplies the finish. After a goal, a turn back toward you could be his way of asking for another ball. Would you reach for it?</p>
+<figure><div class="scroll"><svg viewBox="0 0 640 336" role="img" aria-labelledby="fig6" xmlns="http://www.w3.org/2000/svg">
+<title id="fig6">You pass from the left. Barnaby approaches from below, lines up behind the stationary ball and nudges it diagonally through the goal.</title>
+<rect x="13" y="38" width="614" height="284" rx="8" fill="#e1ede1" stroke="#859e8a"/>
+<path d="M383 38V9H511V38" fill="none" stroke="#165954" stroke-width="4"/>
+<path d="M383 38H511" stroke="#165954" stroke-width="2" stroke-dasharray="6 5"/>
+<circle cx="383" cy="38" r="5" fill="#165954"/><circle cx="511" cy="38" r="5" fill="#165954"/>
+<text x="447" y="29" text-anchor="middle">Goal</text>
+<circle cx="63" cy="162" r="13" fill="#714c34"/>
+<text x="63" y="199" text-anchor="middle">You</text>
+<path d="M86 162H287l-10 -6m10 6 -10 6" fill="none" stroke="#ad481d" stroke-width="3"/>
+<text x="177" y="147" text-anchor="middle" class="note">1   Roll from the side</text>
+<path d="M132 273Q194 278 240 232l-12 3m12 -3 -3 12" fill="none" stroke="#155751" stroke-width="3" stroke-dasharray="6 3"/>
+<g transform="translate(103 269) rotate(90)"><circle r="19" fill="#125853"/><path d="M-9 -5 L0 -24 L9 -5Z" fill="#ffb650"/><circle cx="-6" cy="3" r="3" fill="white"/><circle cx="6" cy="3" r="3" fill="white"/></g>
+<text x="102" y="307" text-anchor="middle">Barnaby</text>
+<g transform="translate(257 210) rotate(48)"><circle r="19" fill="#fff" stroke="#125853" stroke-width="2.5"/><path d="M-9 -5 L0 -24 L9 -5Z" fill="#125853"/></g>
+<text x="285" y="225">2   Line up behind the ball</text>
+<path d="M280 190L297 175M325 149L435 49l-12 3m12 -3 -4 12" fill="none" stroke="#155751" stroke-width="3"/>
+<circle cx="310" cy="162" r="12" fill="#c7551f" stroke="#fff" stroke-width="2"/>
+<text x="332" y="177">Ball at rest</text>
+<text x="425" y="108">3   Walk it in</text>
+</svg></div><figcaption>Illustrative · The pass travels across the pitch. The finish goes toward goal. The dashed path puts Barnaby on the far side of the ball from the goal.</figcaption></figure>
+<dl><dt>Why it matters</dt><dd>A new pass gives the same walking policy a different problem. Can he get to the right side without bumping the ball early? Can he keep his balance through contact? You can change the difficulty with your next roll, and a shared score gives you both a reason to play again.</dd></dl>
+
+<h4>Four games with one ball and one goal</h4>
+<table><thead><tr><th>Game</th><th>Your part</th><th>Barnaby’s part</th></tr></thead><tbody>
+<tr><td>Penalty shootout</td><td>Place a still ball in front of a wide goal. Vary the starting spot.</td><td>Line up and walk it in. This is the simplest test of contact and aim.</td></tr>
+<tr><td>Pass it back</td><td>Roll the ball to a stop. Stand by a marked return gate.</td><td>Nudge it back through the gate. Count consecutive exchanges. The gate gives him a target without having to locate a person.</td></tr>
+<tr><td>Goalkeeper</td><td>Roll a slow shot that would otherwise go in.</td><td>Shuffle across the line and block it upright. Count saves separately from shots that were going wide. No diving.</td></tr>
+<tr><td>Teammates</td><td>Set up the shot from either side. Try to beat your shared streak.</td><td>Find an angle and finish. A pass that settles gives him time to choose. A rolling pass adds interception.</td></tr>
+</tbody></table>
+<p><b>Start with penalties. Aim for Teammates.</b> Penalties isolate the first uncertainty. Teammates gives the human a meaningful role on every attempt. A return pass needs better control over distance, and the goalkeeper game puts you on opposing sides. His sideways reach in time for a save is unknown.</p>
+
+<h4>What would persuade us?</h4>
+<p>The smallest useful experiment is a stationary ball, a broad goal line and ordinary steps in a visible MuJoCo window on Windows. The question is whether a foot can move the ball toward the goal repeatedly while Barnaby stays up. No special kick is assumed.</p>
+<dl>
+<dt>Does the touch work?</dt><dd>Compare the same walk with and without a ball. Move the ball slightly left, right and along the approach so different parts of the stride meet it. Watch which foot touches it, where it rolls, whether it gets trapped and whether Barnaby falls. A miss after clean contact means something different from stepping over the ball.</dd>
+<dt>Does positioning help?</dt><dd>Compare walking straight at the ball with approaching from behind it along the line to goal. Start from the same off-centre positions. A human steering the approach tests what the gait can manage. A new simulation-only controller given exact positions could test whether Barnaby can choose his own path. The current heading demo uses those positions only to display and evaluate a run. Keep the results separate.</dd>
+<dt>Can he see enough to play?</dt><dd>Try the same placements using a virtual camera to find the ball and goal. Check whether the ball disappears under his beak near his feet and whether he loses the goal during a turn. A miss here after a good result with known positions points toward perception or timing. It gives little reason on its own to retrain the walk.</dd>
+<dt>Can you play a round together?</dt><dd>Let the human choose the side and strength of a simulated pass. Start with one that stops. Reaching a moving ball adds a new question about when a foot will arrive. A later round could reverse the roles, with Barnaby setting up your shot.</dd>
+</dl>
+<p><b>One shared point</b> for your pass followed by Barnaby’s foot contact and the whole ball crossing the line between the posts, with Barnaby upright through the end of the attempt. A pass that would roll straight in without him earns nothing. Replaying the same feed in an empty simulated pitch can settle a disputed goal. A missed feed still ends the streak. Keep a separate count of how many playable passes he finishes without steering help.</p>
+<p>The three useful scores are team goals per round, independent finishes per playable pass, and days you choose to play outside testing. A playable pass in the first version comes to rest inside the marked pitch, short of the goal, with room for Barnaby to approach. Decide that before he moves. Record falls and human corrections even on scoring plays.</p>
+<h4>What Barnaby already has</h4>
+<dl><dt>Basis</dt><dd>Quoted from <a href="../../STRATEGY.md#key-metrics">STRATEGY.md, line 36</a> — “Days per week Barnaby inspires voluntary interaction outside development and testing.” A pass is an invitation the owner can repeat without opening a conversation. The <a href="../../STRATEGY.md#navigation">navigation track</a> also calls for purposeful movement.</dd></dl>
+<ul class="sources">
+<li><strong>Steering.</strong> The <a href="../../BarnabyRuntime/README.md#the-101-inputs">50 Hz walking policy</a> accepts forward, sideways and turn requests. Its 101 inputs contain no ball or goal position. There is no kick command. <a href="../../BarnabyRuntime/first_steps.py">Heading correction</a> helps hold a direction during translation and resets when the driver turns. It cannot tell Barnaby where the goal is.</li>
+<li><strong>A pitch and a way to judge it.</strong> <a href="../../simulation/duck.py">The scene loader</a> works on a private copy of the model. The <a href="../../BarnabyRuntime/heading_demo.py">heading demo</a> already shows paths and reads simulated position. A moving ball, goal, human pass input and football steering would be new. The <a href="../../BarnabyRuntime/simulate.py">current preview</a> runs scripted trials.</li>
+<li><strong>Evidence of a touch.</strong> The preview checks feet against the floor after ten physics steps at a time (<code>simulate.py:107–115</code>). A brief ball contact could happen between checks. Checking foot against ball at each physics step would catch those brief touches. Floor contact alone says nothing about who moved it.</li>
+<li><strong>Vision.</strong> The <a href="../../tools/pi/barnaby_check.py">Pi diagnostic</a> checks still capture. Whether the camera can keep a close ball and a distant goal in view during walking remains open. The virtual camera and the Pi are separate tests.</li>
+</ul>
+
+<h4>What other robots have shown</h4>
+<ul class="sources">
+<li><a href="https://github.com/BrouthenKamel/lerobot_microduck">Microduck Football · a simulated duck</a>. A controller chose among existing motor skills and learned to dribble by walking, even with a kick available. The project reports 20 goals in 20 open-play trials with full scene information. A different player using camera and body data scored 16 in 20, then 12 in 20 on retest. Both the controller and inputs differed, so the gap cannot be attributed to vision alone. These are small simulation results on another robot.</li>
+<li><a href="https://github.com/BrouthenKamel/lerobot_microduck">Microduck’s floor comparison</a>. The same kick sent the ball about 0.5 m on simulated grass and 1.7 m on an indoor surface. A shot that falls short could reflect how freely the ball rolls. Compare floors and balls before judging the strength of the gait.</li>
+<li><a href="https://github.com/pollen-robotics/microduck/blob/main/docs/robot/cheatsheet.md#play-soccer">Pollen Robotics · Microduck operator guide</a>. Its routine searches for a purple ball, approaches, steps sideways to line up a foot and kicks. The guide describes a way to see which detections were rejected. Finding the ball and aiming at a particular goal are separate skills. Barnaby retains his own controls.</li>
+<li><a href="https://www.ais.uni-bonn.de/~pallgeuer/papers/RoboCup_2018_winners_adult.pdf#page=7">NimbRo · RoboCup 2018</a>. The adult-size robot can approach from behind and walk through a dribble. In a <a href="https://www.ais.uni-bonn.de/~pallgeuer/papers/RoboCup_2018_winners_adult.pdf#page=11">separate corner challenge</a>, a human supplied a moving pass and the robot scored in 2.78 seconds. It waited on one foot for a timed kick. The shared play is relevant here. That stance and time are poor targets for Barnaby.</li>
+<li><a href="https://docs.b-human.de/coderelease2025/motion/motion-walkgenerators/#walktoballgenerator">B-Human · ball approach</a>. The team plans a route around the ball when the required position lies on the other side. Its <a href="https://docs.b-human.de/coderelease2025/challenges/kickin-rollin-challenge/">rolling-ball challenge</a> also predicts when the ball will cross the kicking foot’s path. Letting a pass settle removes that timing problem from the first game.</li>
+<li><a href="https://cdn.aaai.org/Workshops/2005/WS-05-11/WS05-11-004.pdf#page=2">Carnegie Mellon · human and robot Segway soccer</a>. A pass was part of the scoring rule so both teammates contributed. That rule works even though the wheeled robot’s mechanics differ. A <a href="https://link.springer.com/article/10.1007/s10514-024-10159-3">RoboCup review, section 4.5</a>, likewise identifies passing as a joint action that requires coordination.</li>
+<li><a href="https://arxiv.org/abs/2304.13653">Haarnoja and colleagues · one-on-one football</a>. A different biped with 20 actuated joints learned skills including kicking and getting up through dedicated training. It shows what a larger project can achieve. Barnaby’s frozen gait has demonstrated neither skill here.</li>
+</ul>
+<dl><dt>Downsides</dt><dd>A foam ball can wedge under a foot. A simulated sphere can roll very differently. A single goal may flatter a lucky stride, and needing to reset the ball after every miss could make play tedious. If ordinary steps cannot produce dependable contact on a still ball, testing a moving pass would obscure the problem. A real trial would need separate approval, supervision and the existing manual release controls.</dd>
+<dt>Why choose this over the books?</dt><dd>The <a href="#idea4">two-book challenge</a> asks Barnaby to move until he knows something. Football asks him to act on what he sees while you play alongside him. Choose football for repeated physical play and feedback on his gait. Choose the books for shared discovery and a conversation afterward.</dd></dl>
+</article>
+<a href="#ranked">Back to the ranked list ↑</a></section>
+<section id="cuts"><h2>Rejection Summary</h2>
+<p>The original comparison began with 36 suggestions. Merging overlaps left 28 distinct ideas. Three combinations brought the total to 31 and five survived. The 26 rows below include ideas that became part of a stronger proposal. The owner added football afterward.</p>
+<p>Evidence varied in depth. The 12 ideas about assumptions and constraints shared the same five source checks available to each group of six other ideas. All 31 proposals received a separate check of their reasoning. None of the sketches shows measured performance.</p>
+<table><thead><tr><th>#</th><th>Idea</th><th>Why it fell short</th></tr></thead><tbody>
+<tr><td>1</td><td>Predict the last footprints</td><td>The inspection bay gives the same measurement a concrete consequence.</td></tr>
+<tr><td>2</td><td>Pick an open spot at the bench</td><td>Obstacle clearance adds another unknown before he can hit a single mark.</td></tr>
+<tr><td>3</td><td>Point out the changed part</td><td>The double take keeps the single turn as its comparison.</td></tr>
+<tr><td>4</td><td>Back up or turn around</td><td>The value of backing up depends on how accurately he can reverse.</td></tr>
+<tr><td>5</td><td>Reconstruct a slipping foot</td><td>Two slipping feet can agree on a wrong estimate. The first distance test can use simulator truth.</td></tr>
+<tr><td>6</td><td>Map every reachable finish</td><td>A map across surfaces costs more than trying a useful destination.</td></tr>
+<tr><td>7</td><td>Predict the next hiding spot</td><td>A side predictor can learn a pattern while ignoring the object entirely.</td></tr>
+<tr><td>8</td><td>Find the weakest footfall</td><td>Push timing is worth studying once disturbance recovery limits a chosen task.</td></tr>
+<tr><td>9</td><td>Take turns leading a dance</td><td>The game depends on a repertoire of distinct sidesteps that has yet to be demonstrated.</td></tr>
+<tr><td>10</td><td>Reverse in a narrow aisle</td><td>The inspection bay adds a reason to enter the aisle and a place to stop.</td></tr>
+<tr><td>11</td><td>Follow his secret destination</td><td>Driving to the goal adds operator skill to a test of whether the turn was clear.</td></tr>
+<tr><td>12</td><td>Teach a private greeting</td><td>A memorized reply tells less about shared attention than a fresh object does.</td></tr>
+<tr><td>13</td><td>Find a marker through a narrow slit</td><td>Turning drift can spoil the bearing estimate and there is no distance cue.</td></tr>
+<tr><td>14</td><td>Improvise a favorite reaction</td><td>An open performance makes it hard to compare two reactions to the same event.</td></tr>
+<tr><td>15</td><td>Correct one missed approach</td><td>A correction needs a repeatable miss before its value can be judged.</td></tr>
+<tr><td>16</td><td>Find similar starts with different outcomes</td><td>A wide search for falls has less immediate value than measuring a specific maneuver.</td></tr>
+<tr><td>17</td><td>Inspect a rotating part</td><td>The timing of the turn mixes detection delay and movement delay.</td></tr>
+<tr><td>18</td><td>Put a parking mark by any object</td><td>The inspection bay tests the mark and the exit together.</td></tr>
+<tr><td>19</td><td>Look back at the person</td><td>The double take gives the glance a specific discovery to share.</td></tr>
+<tr><td>20</td><td>Remember a preferred distance</td><td>Arrival error could swamp the difference between two preferred distances.</td></tr>
+<tr><td>21</td><td>Vote on two inventions</td><td>A hidden operator’s choice gives the owner less to discover than a visible change.</td></tr>
+<tr><td>22</td><td>Line up two navigation posts</td><td>It needs a camera model and steady alignment before the basic arrival test.</td></tr>
+<tr><td>23</td><td>Fake a choice before the reveal</td><td>A misleading first turn is hard to distinguish from poor steering.</td></tr>
+<tr><td>24</td><td>Learn a favorite approach from pairs</td><td>The owner would have to rate repeated clips before the benefit becomes clear.</td></tr>
+<tr><td>25</td><td>Arrive ready for the second stop</td><td>The second destination complicates diagnosis of misses at the first one.</td></tr>
+<tr><td>26</td><td>Guess the owner’s favorite</td><td>A preference game needs repeat choices and a readable way to show the guess.</td></tr>
+</tbody></table>
+<h4>Football alternatives</h4>
+<p>The four games in <a href="#idea6">Teammates</a> share a ball and a goal. Penalties test contact, return passes test distance, and goalkeeping tests interception. The cooperative finish gives both players a role in the same point. Two other directions fell outside that first game.</p>
+<table><thead><tr><th>#</th><th>Idea</th><th>Why it fell short</th></tr></thead><tbody>
+<tr><td>1</td><td>Train a dedicated kick first</td><td>A separate kick might help if an ordinary step cannot move the ball far enough. There is no Barnaby result yet that justifies the training effort.</td></tr>
+<tr><td>2</td><td>Play one against one</td><td>Defending possession adds an opponent to track and gives the human a reason to take the ball away. The aim here is to set each other up.</td></tr>
+</tbody></table></section>
+<footer class="composition-signal">Composed 2026-12-30T15:57Z by ce-ideate from the owner’s question about Barnaby’s next capability. Updated 2026-12-30T16:06Z with the two-book challenge. Added the owner’s football idea and supporting research 2026-12-30T18:46Z.</footer>
+</main></body></html>
