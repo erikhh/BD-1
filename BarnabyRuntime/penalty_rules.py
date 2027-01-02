@@ -24,13 +24,15 @@ class Referee:
         self.x = -float("inf")
         self.inside = False
 
-    def see(self, t, ball, touched, hit_frame):
-        x, y, z = ball
+    def contacts(self, t, touched, hit_frame):
         if touched:
             self.last_touch = t
             if self.first_touch is None:
                 self.first_touch = t
         self.hit_frame |= bool(hit_frame)
+
+    def see(self, t, ball):
+        x, y, z = ball
         if self.crossed is None:
             if self.x <= self.line < x:
                 # The posts are solid, so the ball's centre settles which side it passed.

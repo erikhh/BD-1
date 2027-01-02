@@ -120,21 +120,31 @@ class Game:
     def ball_from_him(self):
         return self.from_him(self.sim.d.xpos[self.sim.ball_body])
 
-    def step(self, forward, a):
-        """One 20 ms policy tick. The ball is checked after each physics step."""
+    def step(self, forward, a, deadline):
+        """Advance one policy tick, returning True if time runs out before a goal."""
         sim, d = self.sim, self.sim.d
-        for _ in range(10):
+        dt = sim.m.opt.timestep
+        ball = d.qpos[sim.ball_pos : sim.ball_pos + 3]
+        for i in range(10):
+            before = d.time
             sim.roll()
+            # MuJoCo computes contacts and xpos before integrating qpos and time.
             other = {g for pair in d.contact.geom.tolist() if sim.ball in pair for g in pair}
             touched = not other.isdisjoint(self.robot_geoms)
-            self.referee.see(
-                d.time, d.xpos[sim.ball_body], touched, not other.isdisjoint(self.goal_geoms)
-            )
+            self.referee.contacts(before, touched, not other.isdisjoint(self.goal_geoms))
             if touched and self.offset is None:
                 self.offset = float(self.ball_from_him()[1])
-        self.tick += 1
-        if not np.isfinite(d.qpos).all() or abs(d.time - self.tick * DT) > 1e-5:
+            self.referee.see(d.time, ball)
+            # Include the last complete physics step at or before the deadline.
+            timed_out = self.referee.crossed is None and d.time + dt > deadline
+            if timed_out:
+                break
+        expected = self.tick * DT + (i + 1) * dt
+        if not np.isfinite(d.qpos).all() or abs(d.time - expected) > 1e-5:
             raise FloatingPointError("Unexpected simulation reset")
+        if timed_out:
+            return True
+        self.tick += 1
         frame = SimpleNamespace(q=d.qpos[sim.qindex], velocity=d.qvel[sim.vindex], volts=None)
         command = np.zeros(7)
         command[0] = forward
@@ -142,6 +152,7 @@ class Game:
             target = self.trial.step(d.time, frame, sim.imu(), sim.feet_down(), a, command=command)
         if target is not None:
             d.ctrl[:] = target
+        return False
 
     def ball_speed(self):
         return math.hypot(*self.sim.d.qvel[self.sim.ball_dof : self.sim.ball_dof + 2])
@@ -165,26 +176,25 @@ class Game:
 
     def finish(self, frames=None):
         """Play until the attempt ends. Append the pose after every tick to frames."""
-        started = stopping = standing = None  # Times of the two A presses and the final stand.
-        now = self.sim.d.time
+        deadline = math.inf
+        standing = None
         while True:
             scored = self.referee.crossed == "in"
-            a = False
-            if scored:
-                # A second press starts the normal stop.
-                if stopping is None and self.trial.phase == "policy":
-                    a, stopping = True, now
-            elif started is None and self.tick == STAND_TICKS:
-                a, started = True, now
+            start = not scored and self.tick == STAND_TICKS
+            stop = scored and self.trial.phase == "policy" and self.trial.stopping is None
             # Drive mode ignores A unless the sticks are centred.
-            driving = started is not None and not (a or scored)
-            self.step(self.attempt.speed if driving else 0, a)
+            driving = self.tick > STAND_TICKS and not scored
+            timed_out = self.step(self.attempt.speed if driving else 0, start or stop, deadline)
             if frames is not None:
                 frames.append(self.sim.d.qpos.copy())
             now = self.sim.d.time
-            if driving and self.trial.phase != "policy":
-                raise RuntimeError("He did not start walking")
-            if self.sim.check_fall():
+            if start:
+                if self.trial.phase != "policy":
+                    raise RuntimeError("He did not start walking")
+                # A is accepted at the end of the tick. Allow for clock roundoff.
+                deadline = now + self.attempt.limit + 1e-9
+                timed_out = now + self.sim.m.opt.timestep > deadline
+            if self.sim.check_fall() or timed_out:
                 break
             if self.referee.crossed == "in":
                 if self.trial.phase == "waiting":
@@ -192,8 +202,6 @@ class Game:
                     if now - standing >= CELEBRATE:
                         break
             elif self.referee.crossed == "out" or self.ball_behind():
-                break
-            elif started is not None and now - started >= self.attempt.limit:
                 break
         return Result(
             outcome=outcome(
@@ -216,7 +224,8 @@ class Game:
     def walking_speed(self, request):
         """Steady speed on open floor, over ten strides."""
         frames = []
-        self.play(Attempt(x=-5, y=0, heading=0, speed=request, limit=10), frames)
+        # Keep the original measurement window ending 10 s after the standing ticks.
+        self.play(Attempt(x=-5, y=0, heading=0, speed=request, limit=10 - DT), frames)
         strides = 10 * GAIT_TICKS
         return math.dist(frames[-1][:2], frames[-1 - strides][:2]) / (strides * DT)
 
@@ -475,7 +484,8 @@ def show(replay):
                 sim.d.qpos[:] = frames[i]
                 mj.mj_forward(sim.m, sim.d)
             hint = "replay" if finished else "resume" if paused else "pause"
-            text = f"{replay.title}\n{(i + 1) * DT:.1f} s    |    Space to {hint}"
+            elapsed = replay.result.end if finished else (i + 1) * DT
+            text = f"{replay.title}\n{elapsed:.1f} s    |    Space to {hint}"
             viewer.set_texts((None, None, text, ""))
             viewer.sync()
             if not (paused or finished):

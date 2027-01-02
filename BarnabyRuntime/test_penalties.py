@@ -134,7 +134,8 @@ def watch(path, touches=(), frame_hits=()):
     """Show the referee one ball position every 0.1 s. Touches and hits are indices."""
     referee = Referee(LINE, 0.6, 0.5, RADIUS)
     for i, (x, y) in enumerate(path):
-        referee.see(i / 10, (x, y, RADIUS), i in touches, i in frame_hits)
+        referee.contacts(i / 10, i in touches, i in frame_hits)
+        referee.see(i / 10, (x, y, RADIUS))
     return referee
 
 
@@ -185,8 +186,9 @@ class ScoringTests(unittest.TestCase):
 
     def test_over_the_bar(self):
         referee = Referee(LINE, 0.6, 0.5, RADIUS)
-        referee.see(0, (0.3, 0, 0.6), True, False)
-        referee.see(0.1, (0.6, 0, 0.6), False, False)
+        referee.contacts(0, True, False)
+        referee.see(0, (0.3, 0, 0.6))
+        referee.see(0.1, (0.6, 0, 0.6))
         self.assertEqual(judge(referee), "wide")
 
     def test_position_and_test_bars(self):

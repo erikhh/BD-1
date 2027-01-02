@@ -5,6 +5,7 @@ import io
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -22,7 +23,7 @@ from penalties import (
     new_run,
     rerun,
 )
-from policy import ROOT, load_net
+from policy import DT, ROOT, load_net
 
 sys.path.insert(0, str(ROOT.parent / "simulation"))
 from duck import Duck
@@ -155,6 +156,49 @@ class AttemptTests(unittest.TestCase):
         self.assertGreater(result.end - result.crossed, 2)
         self.assertEqual(self.game.trial.phase, "waiting")
 
+    def test_initial_contact_is_timed_before_integration(self):
+        self.game.start(Attempt(x=-0.07, y=-0.08, heading=0, speed=0.12, limit=1))
+        sim = self.game.sim
+        self.assertIn(sim.ball, sim.d.contact.geom)
+        self.game.step(0, False, deadline=1)
+        self.assertEqual(self.game.referee.first_touch, 0)
+
+    def test_crossing_on_the_last_step_counts(self):
+        # This shot clears the line at 15.600 s, exactly 13.580 s after A.
+        attempt = make_attempt(12, STRAIGHT, "A", 0, 0.063, Setup(), 0.2)
+        frames = []
+        result = self.game.play(replace(attempt, limit=13.580), frames)
+        sim = self.game.sim
+        self.assertEqual(result.outcome, "goal")
+        self.assertAlmostEqual(result.crossed, 15.600)
+        crossing = round(result.crossed / DT) - 1
+        self.assertLess(frames[crossing - 1][sim.ball_pos] - sim.radius, sim.line)
+        self.assertGreater(frames[crossing][sim.ball_pos] - sim.radius, sim.line)
+        self.assertEqual(self.game.trial.phase, "waiting")
+
+    def test_deadline_within_a_control_tick(self):
+        # A ball in free flight clears the line on the 12 ms physics sample.
+        for deadline in (0.011, 0.013):
+            with self.subTest(deadline=deadline):
+                self.game.start(Attempt(x=-1, y=0, heading=0, speed=0.12, limit=1))
+                sim = self.game.sim
+                sim.d.qpos[sim.ball_pos : sim.ball_pos + 3] = sim.line + sim.radius - 0.011, 0, 0.2
+                sim.d.qvel[sim.ball_dof] = 1
+                timed_out = self.game.step(0, False, deadline)
+                if deadline < 0.012:
+                    self.assertTrue(timed_out)
+                    self.assertIsNone(self.game.referee.crossed)
+                    self.assertAlmostEqual(sim.d.time, 0.010)
+                else:
+                    self.assertFalse(timed_out)
+                    self.assertAlmostEqual(self.game.referee.crossed_at, 0.012)
+
+    def test_clock_starts_when_drive_accepts_a(self):
+        attempt = Attempt(x=-5, y=0, heading=0, speed=0.12, limit=10)
+        result = self.game.play(attempt)
+        first_policy_time = self.game.trial.rows[0][0]
+        self.assertAlmostEqual(result.end - first_policy_time, attempt.limit)
+
     def test_tipping_over_is_a_fall(self):
         sim = self.game.sim
         self.game.start(Attempt(x=-1, y=0, heading=0, speed=0.12, limit=10))
@@ -198,7 +242,8 @@ class ReplayTests(unittest.TestCase):
             replay = rerun(self.folder, number)
             self.assertTrue(replay.matches)
             self.assertEqual(replay.result, self.results[number - 1])
-            self.assertAlmostEqual(len(replay.frames) * 0.02, replay.result.end)
+            # A timeout can end the last frame partway through a policy tick.
+            self.assertEqual(len(replay.frames), int(np.ceil(round(replay.result.end / DT, 8))))
 
     def test_replay_uses_the_ball_of_that_run(self):
         self.assertAlmostEqual(rerun(self.folder, 1).game.sim.radius, 0.07)
