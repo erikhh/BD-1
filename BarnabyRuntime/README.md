@@ -21,6 +21,37 @@ The first command checks the pinned model on synthetic inputs. The second runs t
 
 On the laptop, show the MuJoCo viewer at real-time speed by default for motion previews. Press Space to pause or resume and Space after completion to replay. Close the window to end the program. Reserve `--headless` for explicitly unattended runs.
 
+## Penalties in simulation
+
+`penalties.py` tests whether Barnaby can score with his present walk. He walks at a still foam ball, 50 cm in front of a goal, from nine sideways positions with ten attempts each. If fewer than seven positions score at least 8 of 10, it tries other speeds and turned starts at the positions that failed. It uses no hardware.
+
+From the project root, run the full test. It opens no window and takes several minutes.
+
+```powershell
+$py = ".\simulation\.venv\Scripts\python.exe"
+& $py .\BarnabyRuntime\penalties.py
+```
+
+It prints a map with the goals, misses, speed and heading for each ball position, then the verdict. The last lines show whether the verdict would change on a floor where the ball rolls further or less far. Every run gets its own folder in `BarnabyRuntime/runs/` with the settings, the map and `attempts.csv`, which has one row per attempt.
+
+Watch any attempt at normal speed with its run folder and the number from `attempts.csv`. Space pauses, and replays after the end.
+
+```powershell
+& $py .\BarnabyRuntime\penalties.py --replay .\BarnabyRuntime\runs\<run folder> 17
+```
+
+### Use your own ball, floor and goal
+
+```powershell
+& $py .\BarnabyRuntime\penalties.py --ball-cm 12 --ball-g 50 --slowdown 0.2 --goal-width-cm 60 --goal-height-cm 50 --post-cm 2.5
+```
+
+These are the defaults, so give only the values you measured. The goal width and height are the opening inside the frame.
+
+To measure the rolling slowdown, let the ball roll down a low ramp onto the floor. Measure the height it drops on the ramp and the distance it rolls from the foot of the ramp until it stops, both in metres. The slowdown is about 7 × height ÷ distance. A 5 cm drop and a 1.75 m roll give 0.2 m/s². This assumes that the ball rolls down the ramp without slipping. A gentle ramp helps, because the ball loses speed if it bumps onto the floor.
+
+A pass in simulation does not approve a trial with the real robot. The foam's grip and squash are estimates, and the simulated goal does not move when he hits it.
+
 ## Read the code in this order
 
 1. **policy.py** owns the policy state. Read `Policy.step` first. Every 20 ms it builds one observation, runs ONNX and turns the 14 outputs into absolute targets in radians. A network output of +0.4 adds 0.1 radian to that joint's starting angle. The target is limited to the model's joint range and at most 5.24 rad/s between updates.

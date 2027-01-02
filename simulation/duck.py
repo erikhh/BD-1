@@ -12,7 +12,8 @@ SCENES = {"flat": "flat_terrain", "play": "flat_terrain_backlash",
           "rough": "rough_terrain_backlash", "steps": "flat_terrain_backlash"}
 
 
-def model_for(scene, mm=6):
+def source_for(scene, mm=6):
+    """Private scene XML and its files, before compiling."""
     # Load a private copy so the upstream robot and scene files stay untouched.
     xml = (XML / ("scene_" + SCENES[scene] + ".xml")).read_text()
     xml = xml.replace('file="assets/hfield.png"', 'file="hfield.png"')
@@ -33,15 +34,23 @@ def model_for(scene, mm=6):
         xml = xml.replace('<body name="floor">', '<body name="floor">' + ''.join(strips))
     assets = {p.name: p.read_bytes() for p in [*XML.glob("*.xml"), *XML.glob("assets/*.stl"),
                                                XML / "assets/hfield.png"]}
+    return xml, assets
+
+
+def compile_model(xml, assets):
     model = mj.MjModel.from_xml_string(xml, assets=assets)
     model.opt.timestep = .002
     return model
 
 
+def model_for(scene, mm=6):
+    return compile_model(*source_for(scene, mm))
+
+
 class Duck:
-    def __init__(self, scene="flat", mm=6):
+    def __init__(self, scene="flat", mm=6, model=None):
         self.scene = scene
-        self.m = m = model_for(scene, mm)
+        self.m = m = model_for(scene, mm) if model is None else model
         self.d = mj.MjData(m)
         options = ort.SessionOptions()
         options.intra_op_num_threads = 1
@@ -94,11 +103,9 @@ class Duck:
         # The reference file has a 0.54 s gait cycle at 50 Hz (27 samples).
         phase = math.tau * (self.tick % 27) / 27
         self.phase[:] = math.cos(phase), math.sin(phase)
-        pairs = m.geom_bodyid[d.contact.geom]
-        for j,foot in enumerate(self.feet):
-            self.touch[j] = np.any(((pairs[:,0]==foot) & (pairs[:,1]==self.floor)) |
-                                   ((pairs[:,1]==foot) & (pairs[:,0]==self.floor)))
-        obs = np.concatenate([d.sensor("gyro").data, d.sensor("accelerometer").data+[1.3,0,0],
+        self.touch[:] = self.feet_down()
+        gyro, accel, _ = self.imu()
+        obs = np.concatenate([gyro, accel,
                               self.cmd, d.qpos[self.qindex]-self.home, d.qvel[self.vindex]*.05,
                               self.history.ravel(), self.target, self.touch, self.phase])
         action = self.net.run(None, {"obs": obs[None,:].astype(np.float32)})[0][0]
@@ -112,10 +119,24 @@ class Duck:
             wanted[[1,4,10,13]] += .045*np.clip(correction,-1,1)
         self.target = np.clip(wanted, self.target-5.24*DT, self.target+5.24*DT)
         d.ctrl[:] = self.target
-        self.tilt = math.degrees(math.acos(np.clip(d.xmat[self.base,8], -1, 1)))
-        self.fallen = self.tilt > 55 or d.qpos[2] < .075
+        self.check_fall()
         if not np.isfinite(d.qpos).all() or abs(d.time-self.tick*DT)>1e-5:
             raise FloatingPointError("Unexpected simulation reset")
+
+    def imu(self):
+        """Gyro, accelerometer and upright component. The offset compensates for the IMU mount."""
+        d = self.d
+        return d.sensor("gyro").data, d.sensor("accelerometer").data + [1.3,0,0], d.xmat[self.base,8]
+
+    def feet_down(self):
+        pairs = self.m.geom_bodyid[self.d.contact.geom]
+        on_floor = (pairs == self.floor).any(1)
+        return [bool(((pairs == foot).any(1) & on_floor).any()) for foot in self.feet]
+
+    def check_fall(self):
+        self.tilt = math.degrees(math.acos(np.clip(self.d.xmat[self.base,8], -1, 1)))
+        self.fallen = self.tilt > 55 or self.d.qpos[2] < .075
+        return self.fallen
 
     def features(self):
         # The added policy sees IMU, foot contacts, gait clock and speed request only.

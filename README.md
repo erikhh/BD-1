@@ -11,7 +11,7 @@ From the project root on Windows, with the simulation environment already instal
 .\simulation\.venv\Scripts\python.exe .\BarnabyRuntime\simulate.py --first-steps --five-seconds --tnkr
 ```
 
-The checks use fake hardware, synthetic policy inputs and four scene definitions. The second command opens the viewer for a five-second forward command. Space pauses or replays. Close the window to finish.
+The checks use fake hardware, synthetic policy inputs and five scene definitions. Add `-Physics` for the penalty tests that step the simulator. The second command opens the viewer for a five-second forward command. Space pauses or replays. Close the window to finish.
 
 ### Fresh checkout
 
@@ -52,5 +52,7 @@ Keep recordings in `BarnabyRuntime/runs/`. With local drive logs, `.\tools\check
 ## Walking experiments
 
 Keep CPU MuJoCo as the reference for now. It already loads the upstream joint geometry and can compare flat ground, backlash, rough terrain and raised strips. Start by measuring signed distance travelled under equal forward and reverse commands, heading drift and falls. Compare one change at a time against the frozen policy. Check foot motion on video for real-world trials. If training throughput becomes the bottleneck, benchmark [MuJoCo Warp](https://github.com/google-deepmind/mujoco_warp) against the same cases before changing the simulator.
+
+The [penalty test](BarnabyRuntime/README.md#penalties-in-simulation) checks whether the frozen gait can push a foam ball into a goal.
 
 The upstream projects and policy retain their respective terms. Raw runs, camera captures, personal settings, third-party fabrication files, model weights and environments stay local.

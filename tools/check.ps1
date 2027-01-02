@@ -1,8 +1,9 @@
-# Offline checks only. No shell activation, device access or physics steps.
+# Offline checks only. No shell activation or device access. Only -Physics steps the simulator.
 [CmdletBinding()]
 param(
     [string]$Python,
-    [switch]$Replay
+    [switch]$Replay,
+    [switch]$Physics
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -14,9 +15,10 @@ function Invoke-BarnabyPython {
 }
 Push-Location -LiteralPath (Join-Path $root 'BarnabyRuntime')
 try {
-    Invoke-BarnabyPython -m unittest -b test_runtime test_supported
+    Invoke-BarnabyPython -m unittest -b test_runtime test_supported test_penalties
     Invoke-BarnabyPython walk.py offline
     Invoke-BarnabyPython (Join-Path $PSScriptRoot 'check_models.py')
+    if ($Physics) { Invoke-BarnabyPython -m unittest -b test_penalty_physics }
     if ($Replay) {
         $logs = @(Get-ChildItem -LiteralPath runs -Filter '*-drive.npz' -File)
         if ($logs.Count -eq 0) { throw 'No saved drives in BarnabyRuntime/runs' }
